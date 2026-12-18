@@ -17,10 +17,12 @@ cargo ndk `
     build --release
 
 Write-Host "Generando bindings Kotlin con uniffi-bindgen..."
+cargo build --release
 $LibPath = Join-Path $CoreDir "target\release\englishlab_core.dll"
-if (-not (Test-Path $LibPath)) {
-    cargo build --release
-}
-uniffi-bindgen generate --library $LibPath --language kotlin --out-dir $BindingsOut
+cargo run --features bindgen --bin uniffi-bindgen -- `
+    generate `
+    --library $LibPath `
+    --language kotlin `
+    --out-dir $BindingsOut
 
 Write-Host "Listo: .so en $JniOut y bindings Kotlin en $BindingsOut"

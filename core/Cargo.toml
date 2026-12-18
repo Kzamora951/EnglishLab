@@ -20,11 +20,17 @@ uniffi = "0.28"
 
 [features]
 cli = ["dep:sha2"]
+bindgen = ["uniffi/cli"]
 
 [[bin]]
 name = "build_catalog"
 path = "src/bin/build_catalog.rs"
 required-features = ["cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["bindgen"]
 
 [dev-dependencies]
 tempfile = "3.14"
