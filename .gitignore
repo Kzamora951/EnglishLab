@@ -1,0 +1,22 @@
+# Rust
+core/target/
+*.rs.bk
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+*.jks
+*.keystore
+
+# Generados localmente por build_android_rust.ps1 (quitar si se versionan los .so)
+# android/app/src/main/jniLibs/
+
+# SO / temporales
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

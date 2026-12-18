@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "catalog_version": 2,
+  "min_app_version_code": 1,
+  "published_at": "epoch:1797618336",
+  "notes": "Catalogo ampliado: 55 verbos irregulares en 5 niveles y 32 phrasal verbs en 4 niveles.",
+  "catalog": {
+    "url": "https://kzamora951.github.io/EnglishLab/data/catalog.db",
+    "sha256": "e31a86a13085d87de0c58cad0ae92a6273c5ff77e5b6c10a684410fdd3f9c2b1",
+    "size_bytes": 86016
+  },
+  "images": []
+}

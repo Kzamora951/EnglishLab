@@ -1,0 +1,65 @@
+[
+  {
+    "id": 1,
+    "module": "irregular",
+    "title": "Nivel 1: Esenciales",
+    "description": "Los verbos irregulares más frecuentes para comunicarte desde el primer día.",
+    "min_mastery_ratio": 0.8
+  },
+  {
+    "id": 2,
+    "module": "irregular",
+    "title": "Nivel 2: Uso diario",
+    "description": "Verbos de alta frecuencia para conversaciones cotidianas y trabajo.",
+    "min_mastery_ratio": 0.8
+  },
+  {
+    "id": 3,
+    "module": "irregular",
+    "title": "Nivel 3: Acciones y trabajo",
+    "description": "Verbos clave para describir tareas, decisiones y rutinas laborales.",
+    "min_mastery_ratio": 0.8
+  },
+  {
+    "id": 4,
+    "module": "irregular",
+    "title": "Nivel 4: Vida cotidiana y viajes",
+    "description": "Verbos frecuentes en traslados, compras, descansos y situaciones reales.",
+    "min_mastery_ratio": 0.8
+  },
+  {
+    "id": 5,
+    "module": "irregular",
+    "title": "Nivel 5: Expresión avanzada",
+    "description": "Verbos irregulares de uso habitual para ampliar precisión y fluidez.",
+    "min_mastery_ratio": 0.8
+  },
+  {
+    "id": 1,
+    "module": "phrasal",
+    "title": "Nivel 1: Básicos con get, give, look y take",
+    "description": "Phrasal verbs indispensables en inglés conversacional.",
+    "min_mastery_ratio": 0.8
+  },
+  {
+    "id": 2,
+    "module": "phrasal",
+    "title": "Nivel 2: Control y movimiento",
+    "description": "Combinaciones frecuentes con turn, put y partículas direccionales.",
+    "min_mastery_ratio": 0.8
+  },
+  {
+    "id": 3,
+    "module": "phrasal",
+    "title": "Nivel 3: Comunicación y planes",
+    "description": "Phrasal verbs para reuniones, llamadas, acuerdos y seguimiento.",
+    "min_mastery_ratio": 0.8
+  },
+  {
+    "id": 4,
+    "module": "phrasal",
+    "title": "Nivel 4: Resolución y rutina",
+    "description": "Expresiones útiles para resolver problemas, aprender y organizar el día.",
+    "min_mastery_ratio": 0.8
+  }
+]
