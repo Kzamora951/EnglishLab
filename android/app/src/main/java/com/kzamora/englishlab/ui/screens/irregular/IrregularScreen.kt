@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.kzamora.englishlab.core.RustBridge
 import com.kzamora.englishlab.core.TtsManager
 import com.kzamora.englishlab.ui.components.CircleIconButton
+import com.kzamora.englishlab.ui.components.DAKOTA_MIN_LOADING_MS
+import com.kzamora.englishlab.ui.components.DakotaLoadingIndicator
 import com.kzamora.englishlab.ui.components.LocalWebpGuideImage
 import com.kzamora.englishlab.ui.components.PracticeStepper
 import com.kzamora.englishlab.ui.components.ScrambledLetterPad
@@ -82,23 +84,50 @@ fun IrregularScreen(
 
     var levels by remember { mutableStateOf<List<LevelStatus>>(emptyList()) }
     var selectedLevelId by remember { mutableIntStateOf(1) }
-    var verbs by remember { mutableStateOf<List<IrregularVerb>>(emptyList()) }
+    var loadedLevelId by remember { mutableStateOf<Int?>(null) }
+    var verbs by remember { mutableStateOf<List<IrregularVerb>?>(null) }
     var verbIndex by remember(selectedLevelId) { mutableIntStateOf(0) }
 
     LaunchedEffect(rustBridge) {
-        val loadedLevels = withContext(Dispatchers.IO) {
-            rustBridge.levelStatuses(ItemType.IRREGULAR)
+        val startMs = android.os.SystemClock.elapsedRealtime()
+        val loaded = withContext(Dispatchers.IO) {
+            val levelStatuses = rustBridge.levelStatuses(ItemType.IRREGULAR)
+            val initialLevelId = levelStatuses.firstOrNull()?.level?.id ?: 1
+            val initialVerbs = rustBridge.irregularVerbsByLevel(initialLevelId).shuffled()
+            Triple(levelStatuses, initialLevelId, initialVerbs)
         }
-        levels = loadedLevels
-        loadedLevels.firstOrNull()?.level?.id?.let { selectedLevelId = it }
+        val remaining = DAKOTA_MIN_LOADING_MS - (android.os.SystemClock.elapsedRealtime() - startMs)
+        if (remaining > 0L) delay(remaining)
+        levels = loaded.first
+        selectedLevelId = loaded.second
+        loadedLevelId = loaded.second
+        verbs = loaded.third
     }
 
     LaunchedEffect(rustBridge, selectedLevelId) {
-        verbs = withContext(Dispatchers.IO) {
-            rustBridge.irregularVerbsByLevel(selectedLevelId)
+        if (loadedLevelId == null || loadedLevelId == selectedLevelId) return@LaunchedEffect
+        verbs = null
+        val loadedVerbs = withContext(Dispatchers.IO) {
+            rustBridge.irregularVerbsByLevel(selectedLevelId).shuffled()
         }
+        verbs = loadedVerbs
+        loadedLevelId = selectedLevelId
     }
-    val currentVerb = verbs.getOrNull(verbIndex)
+
+    val loadedVerbs = verbs
+    if (loadedVerbs == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LabColors.Canvas),
+            contentAlignment = Alignment.Center
+        ) {
+            DakotaLoadingIndicator(speed = 1.5f)
+        }
+        return
+    }
+
+    val currentVerb = loadedVerbs.getOrNull(verbIndex)
 
     if (currentVerb == null) {
         Column(
@@ -126,7 +155,7 @@ fun IrregularScreen(
     IrregularTriadContent(
         verb = currentVerb,
         verbIndex = verbIndex,
-        totalVerbs = verbs.size,
+        totalVerbs = loadedVerbs.size,
         levels = levels.map { it.level.id to it.isUnlocked },
         selectedLevelId = selectedLevelId,
         onSelectLevel = { selectedLevelId = it },
@@ -135,8 +164,13 @@ fun IrregularScreen(
         imagesDir = imagesDir,
         onBack = onBack,
         onNextVerb = {
-            if (verbs.isNotEmpty()) {
-                verbIndex = (verbIndex + 1) % verbs.size
+            if (loadedVerbs.isNotEmpty()) {
+                if (verbIndex + 1 >= loadedVerbs.size) {
+                    verbs = loadedVerbs.shuffled()
+                    verbIndex = 0
+                } else {
+                    verbIndex += 1
+                }
             }
         }
     )

@@ -2,7 +2,20 @@ package com.kzamora.englishlab.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.kzamora.englishlab.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.BorderStroke
@@ -564,5 +577,104 @@ fun TtsActionButton(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
+    }
+}
+
+private const val DAKOTA_SHEET_COLS = 7
+private const val DAKOTA_SHEET_ROWS = 2
+private const val DAKOTA_FRAME_COUNT = 14
+private const val DAKOTA_BASE_FRAME_MS = 100f
+// 14 frames * 100ms / 1.5x = ~933ms for one full bark cycle
+const val DAKOTA_MIN_LOADING_MS = 900L
+
+private var cachedDakotaSheet: ImageBitmap? = null
+
+suspend fun preloadDakotaLoadingSheet(context: android.content.Context) {
+    if (cachedDakotaSheet != null) return
+    val decoded = withContext(Dispatchers.IO) {
+        BitmapFactory.decodeResource(
+            context.resources,
+            R.drawable.dakota_barking_sheet
+        )?.asImageBitmap()
+    }
+    if (decoded != null) {
+        cachedDakotaSheet = decoded
+    }
+}
+
+@Composable
+fun DakotaLoadingIndicator(
+    modifier: Modifier = Modifier,
+    speed: Float = 1.5f,
+    label: String = "Loading..."
+) {
+    val context = LocalContext.current
+    val sheet = remember {
+        cachedDakotaSheet ?: BitmapFactory.decodeResource(
+            context.resources,
+            R.drawable.dakota_barking_sheet
+        )?.asImageBitmap()?.also { cachedDakotaSheet = it }
+    }
+
+    if (sheet == null) {
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CircularProgressIndicator(color = LabColors.Teal)
+            if (label.isNotBlank()) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = LabColors.InkSecondary
+                )
+            }
+        }
+        return
+    }
+
+    var frameIndex by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(sheet, speed) {
+        val frameDurationMs = DAKOTA_BASE_FRAME_MS / speed.coerceAtLeast(0.1f)
+        val startNanos = withFrameNanos { it }
+        while (true) {
+            val nowNanos = withFrameNanos { it }
+            val elapsedMs = (nowNanos - startNanos) / 1_000_000f
+            frameIndex = (elapsedMs / frameDurationMs).toInt() % DAKOTA_FRAME_COUNT
+        }
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .width(220.dp)
+                .aspectRatio(16f / 9f)
+        ) {
+            val frameW = sheet.width / DAKOTA_SHEET_COLS
+            val frameH = sheet.height / DAKOTA_SHEET_ROWS
+            val col = frameIndex % DAKOTA_SHEET_COLS
+            val row = frameIndex / DAKOTA_SHEET_COLS
+            drawImage(
+                image = sheet,
+                srcOffset = IntOffset(col * frameW, row * frameH),
+                srcSize = IntSize(frameW, frameH),
+                dstSize = IntSize(size.width.toInt(), size.height.toInt())
+            )
+        }
+        if (label.isNotBlank()) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = LabColors.InkSecondary
+            )
+        }
     }
 }

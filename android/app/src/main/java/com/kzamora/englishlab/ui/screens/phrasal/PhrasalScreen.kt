@@ -1,5 +1,6 @@
 package com.kzamora.englishlab.ui.screens.phrasal
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -20,8 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,13 +45,13 @@ import androidx.compose.ui.unit.dp
 import com.kzamora.englishlab.core.RustBridge
 import com.kzamora.englishlab.core.TtsManager
 import com.kzamora.englishlab.ui.components.CircleIconButton
+import com.kzamora.englishlab.ui.components.DAKOTA_MIN_LOADING_MS
+import com.kzamora.englishlab.ui.components.DakotaLoadingIndicator
 import com.kzamora.englishlab.ui.components.ExampleDisclosure
 import com.kzamora.englishlab.ui.components.LocalWebpGuideImage
-import com.kzamora.englishlab.ui.components.PracticeFeedbackBanner
 import com.kzamora.englishlab.ui.components.ScrambledLetterPad
 import com.kzamora.englishlab.ui.components.SegmentedProgressBar
 import com.kzamora.englishlab.ui.components.TealFilterChip
-import com.kzamora.englishlab.ui.components.TtsActionButton
 import com.kzamora.englishlab.ui.components.WordSlotsRow
 import com.kzamora.englishlab.ui.screens.irregular.MissingEngineNotice
 import com.kzamora.englishlab.ui.theme.LabColors
@@ -62,10 +68,10 @@ import uniffi.englishlab_core.PhrasalVerb
 import uniffi.englishlab_core.Separability
 import java.io.File
 
-private enum class PhrasalGrouping(val label: String) {
-    LEVEL("By level"),
-    BASE_VERB("By base verb"),
-    PARTICLE("By particle")
+private enum class PhrasalGrouping(val label: String, val description: String) {
+    LEVEL("By level", "Practice step by step from beginner to advanced levels."),
+    BASE_VERB("All mixed", "Practice all phrasal verbs in random order without filters."),
+    PARTICLE("By particle", "Group by particles like up, out, or off to learn their patterns.")
 }
 
 @Composable
@@ -80,17 +86,20 @@ fun PhrasalScreen(
         return
     }
 
-    var grouping by remember { mutableStateOf(PhrasalGrouping.BASE_VERB) }
+    var selectedGrouping by remember { mutableStateOf<PhrasalGrouping?>(null) }
     var baseVerbs by remember { mutableStateOf<List<String>>(emptyList()) }
     var particles by remember { mutableStateOf<List<String>>(emptyList()) }
     var levels by remember { mutableStateOf<List<LevelStatus>>(emptyList()) }
 
-    var selectedBase by remember { mutableStateOf("") }
     var selectedParticle by remember { mutableStateOf("") }
     var selectedLevel by remember { mutableIntStateOf(1) }
-    var items by remember { mutableStateOf<List<PhrasalVerb>>(emptyList()) }
-    var itemIndex by remember(grouping, selectedBase, selectedParticle, selectedLevel) {
+    var items by remember { mutableStateOf<List<PhrasalVerb>?>(null) }
+    var itemIndex by remember(selectedGrouping, selectedParticle, selectedLevel) {
         mutableIntStateOf(0)
+    }
+
+    BackHandler(enabled = selectedGrouping != null) {
+        selectedGrouping = null
     }
 
     LaunchedEffect(rustBridge) {
@@ -104,21 +113,55 @@ fun PhrasalScreen(
         baseVerbs = loaded.first
         particles = loaded.second
         levels = loaded.third
-        selectedBase = loaded.first.firstOrNull().orEmpty()
-        selectedParticle = loaded.second.firstOrNull().orEmpty()
+        selectedParticle = loaded.second.randomOrNull().orEmpty()
         loaded.third.firstOrNull()?.level?.id?.let { selectedLevel = it }
     }
 
-    LaunchedEffect(rustBridge, grouping, selectedBase, selectedParticle, selectedLevel) {
-        items = withContext(Dispatchers.IO) {
+    LaunchedEffect(rustBridge, selectedGrouping, selectedParticle, selectedLevel) {
+        val grouping = selectedGrouping
+        if (grouping == null) {
+            items = null
+            return@LaunchedEffect
+        }
+        items = null
+        val startMs = android.os.SystemClock.elapsedRealtime()
+        val loadedItems = withContext(Dispatchers.IO) {
             when (grouping) {
                 PhrasalGrouping.LEVEL -> rustBridge.phrasalVerbsByLevel(selectedLevel)
-                PhrasalGrouping.BASE_VERB -> if (selectedBase.isEmpty()) emptyList() else rustBridge.phrasalVerbsByBase(selectedBase)
+                PhrasalGrouping.BASE_VERB -> {
+                    val bases = baseVerbs.ifEmpty { rustBridge.baseVerbs() }
+                    bases.flatMap { rustBridge.phrasalVerbsByBase(it) }.distinctBy { it.id }
+                }
                 PhrasalGrouping.PARTICLE -> if (selectedParticle.isEmpty()) emptyList() else rustBridge.phrasalVerbsByParticle(selectedParticle)
-            }
+            }.shuffled()
         }
+        val remaining = DAKOTA_MIN_LOADING_MS - (android.os.SystemClock.elapsedRealtime() - startMs)
+        if (remaining > 0L) delay(remaining)
+        items = loadedItems
     }
-    val current = items.getOrNull(itemIndex)
+
+    val grouping = selectedGrouping
+    if (grouping == null) {
+        PhrasalModeMenu(
+            onSelect = { selectedGrouping = it },
+            onBack = onBack
+        )
+        return
+    }
+
+    val loadedItems = items
+    if (loadedItems == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LabColors.Canvas),
+            contentAlignment = Alignment.Center
+        ) {
+            DakotaLoadingIndicator(speed = 1.5f)
+        }
+        return
+    }
+    val current = loadedItems.getOrNull(itemIndex)
     val scope = rememberCoroutineScope()
 
     var isFavorite by remember(current?.id) { mutableStateOf(false) }
@@ -151,10 +194,10 @@ fun PhrasalScreen(
                 CircleIconButton(
                     icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = "Back",
-                    onClick = onBack
+                    onClick = { selectedGrouping = null }
                 )
                 Text(
-                    text = "Phrasal Verbs",
+                    text = grouping.label,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = LabColors.InkPrimary
@@ -175,55 +218,34 @@ fun PhrasalScreen(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                for (mode in PhrasalGrouping.entries) {
-                    TealFilterChip(
-                        label = mode.label,
-                        selected = grouping == mode,
-                        onClick = { grouping = mode }
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                when (grouping) {
-                    PhrasalGrouping.LEVEL -> {
-                        for (status in levels) {
-                            TealFilterChip(
-                                label = "L${status.level.id}",
-                                selected = selectedLevel == status.level.id,
-                                enabled = status.isUnlocked,
-                                onClick = { selectedLevel = status.level.id }
-                            )
+            if (grouping == PhrasalGrouping.LEVEL || grouping == PhrasalGrouping.PARTICLE) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when (grouping) {
+                        PhrasalGrouping.LEVEL -> {
+                            for (status in levels) {
+                                TealFilterChip(
+                                    label = "L${status.level.id}",
+                                    selected = selectedLevel == status.level.id,
+                                    enabled = status.isUnlocked,
+                                    onClick = { selectedLevel = status.level.id }
+                                )
+                            }
                         }
-                    }
-                    PhrasalGrouping.BASE_VERB -> {
-                        for (base in baseVerbs) {
-                            TealFilterChip(
-                                label = base,
-                                selected = selectedBase == base,
-                                onClick = { selectedBase = base }
-                            )
+                        PhrasalGrouping.PARTICLE -> {
+                            for (particle in particles) {
+                                TealFilterChip(
+                                    label = particle,
+                                    selected = selectedParticle == particle,
+                                    onClick = { selectedParticle = particle }
+                                )
+                            }
                         }
-                    }
-                    PhrasalGrouping.PARTICLE -> {
-                        for (particle in particles) {
-                            TealFilterChip(
-                                label = particle,
-                                selected = selectedParticle == particle,
-                                onClick = { selectedParticle = particle }
-                            )
-                        }
+                        PhrasalGrouping.BASE_VERB -> Unit
                     }
                 }
             }
@@ -232,9 +254,20 @@ fun PhrasalScreen(
                 PhrasalGameCard(
                     verb = current,
                     itemIndex = itemIndex,
-                    totalItems = items.size,
+                    totalItems = loadedItems.size,
                     isCompleted = isCompleted,
                     onCompletedChange = { isCompleted = it },
+                    onNextVerb = {
+                        if (loadedItems.isNotEmpty()) {
+                            if (itemIndex + 1 >= loadedItems.size) {
+                                items = loadedItems.shuffled()
+                                itemIndex = 0
+                                isCompleted = false
+                            } else {
+                                itemIndex += 1
+                            }
+                        }
+                    },
                     rustBridge = rustBridge,
                     tts = tts,
                     imagesDir = imagesDir
@@ -247,22 +280,87 @@ fun PhrasalScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(if (isCompleted) 180.dp else 32.dp))
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun PhrasalModeMenu(
+    onSelect: (PhrasalGrouping) -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(LabColors.Canvas)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CircleIconButton(
+                icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                contentDescription = "Back",
+                onClick = onBack
+            )
+            Text(
+                text = "Phrasal Verbs",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = LabColors.InkPrimary
+            )
         }
 
-        if (current != null && isCompleted) {
-            PracticeFeedbackBanner(
-                isCorrect = true,
-                title = "Correct!",
-                subtitle = current.fullForm,
-                actionLabel = "Next phrasal verb",
-                onAction = {
-                    if (items.isNotEmpty()) {
-                        itemIndex = (itemIndex + 1) % items.size
+        Text(
+            text = "Choose how you want to practice",
+            style = MaterialTheme.typography.bodyMedium,
+            color = LabColors.InkSecondary
+        )
+
+        for (mode in PhrasalGrouping.entries) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = LabColors.CardWhite,
+                border = BorderStroke(1.dp, LabColors.BorderSubtle),
+                onClick = { onSelect(mode) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = mode.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = LabColors.InkPrimary
+                        )
+                        Text(
+                            text = mode.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LabColors.InkSecondary
+                        )
                     }
-                },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = LabColors.InkSecondary
+                    )
+                }
+            }
         }
     }
 }
@@ -275,6 +373,7 @@ private fun PhrasalGameCard(
     totalItems: Int,
     isCompleted: Boolean,
     onCompletedChange: (Boolean) -> Unit,
+    onNextVerb: () -> Unit,
     rustBridge: RustBridge,
     tts: TtsManager,
     imagesDir: File
@@ -358,31 +457,63 @@ private fun PhrasalGameCard(
                 hintLabel = verb.meaningEs
             )
 
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(LabColors.PillSurface, RoundedCornerShape(16.dp))
                     .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Quick reference",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = LabColors.InkPrimary
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Column(
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    MetaTag(separabilityLabel)
-                    MetaTag(formalityLabel)
+                    Text(
+                        text = "Quick reference",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = LabColors.InkPrimary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        MetaTag(separabilityLabel)
+                        MetaTag(formalityLabel)
+                    }
+                    Text(
+                        text = "Simple equivalent: ${verb.simpleEquivalent}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabColors.InkSecondary
+                    )
                 }
-                Text(
-                    text = "Simple equivalent: ${verb.simpleEquivalent}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabColors.InkSecondary
-                )
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = LabColors.CardWhite,
+                    border = BorderStroke(1.dp, LabColors.BorderSubtle),
+                    onClick = { tts.speak(verb.fullForm) }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = "Audio",
+                            tint = LabColors.InkPrimary
+                        )
+                        Text(
+                            text = "Audio",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = LabColors.InkPrimary,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
 
             WordSlotsRow(
@@ -410,12 +541,6 @@ private fun PhrasalGameCard(
                 }
             )
 
-            TtsActionButton(
-                label = "Audio",
-                onClick = { tts.speak(verb.fullForm) },
-                modifier = Modifier.fillMaxWidth()
-            )
-
             ExampleDisclosure(
                 label = "usage",
                 sentenceEn = verb.exampleEn,
@@ -423,6 +548,27 @@ private fun PhrasalGameCard(
                 onToggle = { showExample = !showExample },
                 onSpeak = { tts.speak(verb.exampleEn) }
             )
+
+            if (isCompleted) {
+                Button(
+                    onClick = onNextVerb,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LabColors.LimeButton,
+                        contentColor = LabColors.InkPrimary
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text(
+                        text = "Continue",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
     }
 }

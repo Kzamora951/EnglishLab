@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import uniffi.englishlab_core.ItemProgress
 import androidx.compose.ui.Alignment
@@ -46,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.kzamora.englishlab.core.RustBridge
+import com.kzamora.englishlab.ui.components.DAKOTA_MIN_LOADING_MS
+import com.kzamora.englishlab.ui.components.DakotaLoadingIndicator
 import com.kzamora.englishlab.ui.screens.irregular.MissingEngineNotice
 import com.kzamora.englishlab.ui.theme.LabColors
 import uniffi.englishlab_core.ItemType
@@ -62,16 +65,21 @@ fun ReviewScreen(
 
     var favorites by remember { mutableStateOf<List<ItemProgress>>(emptyList()) }
     var dueAll by remember { mutableStateOf<List<ItemProgress>>(emptyList()) }
+    var isLoaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(rustBridge) {
+        val startMs = android.os.SystemClock.elapsedRealtime()
         val loaded = withContext(Dispatchers.IO) {
             val favs = rustBridge.favorites()
             val due = rustBridge.dueItems(ItemType.IRREGULAR, 30u) +
                 rustBridge.dueItems(ItemType.PHRASAL, 30u)
             favs to due
         }
+        val remaining = DAKOTA_MIN_LOADING_MS - (android.os.SystemClock.elapsedRealtime() - startMs)
+        if (remaining > 0L) delay(remaining)
         favorites = loaded.first
         dueAll = loaded.second
+        isLoaded = true
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -177,7 +185,18 @@ fun ReviewScreen(
             contentPadding = PaddingValues(bottom = 100.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            if (selectedTab == 0) {
+            if (!isLoaded) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DakotaLoadingIndicator(speed = 1.5f)
+                    }
+                }
+            } else if (selectedTab == 0) {
                 if (dueAll.isEmpty()) {
                     item {
                         EmptyStateCard("No SRS reviews due right now.")

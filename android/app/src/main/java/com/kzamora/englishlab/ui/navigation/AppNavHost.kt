@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -42,6 +44,7 @@ import androidx.navigation.compose.rememberNavController
 import com.kzamora.englishlab.core.RustBridge
 import com.kzamora.englishlab.core.StoragePaths
 import com.kzamora.englishlab.core.TtsManager
+import com.kzamora.englishlab.ui.components.preloadDakotaLoadingSheet
 import com.kzamora.englishlab.ui.screens.dictionary.DictionaryScreen
 import com.kzamora.englishlab.ui.screens.home.HomeScreen
 import com.kzamora.englishlab.ui.screens.irregular.IrregularScreen
@@ -70,6 +73,10 @@ fun AppNavHost(
     paths: StoragePaths
 ) {
     val navController = rememberNavController()
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) {
+        preloadDakotaLoadingSheet(appContext)
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = TopLevelTabs.any { it.route == currentRoute }
