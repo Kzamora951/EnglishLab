@@ -1,5 +1,7 @@
 package com.kzamora.englishlab.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -86,6 +88,10 @@ fun AppNavHost(
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
             modifier = Modifier.fillMaxSize()
         ) {
             composable(Routes.HOME) {

@@ -5,19 +5,22 @@ import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 /**
- * Reproductor de pronunciacion usando exclusivamente el motor TTS nativo de Android.
+ * Pronunciation player using Android's native TTS engine.
+ * Initialized lazily on the first speak() call to avoid blocking app cold start.
  */
 class TtsManager(context: Context) : TextToSpeech.OnInitListener {
-    private val tts = TextToSpeech(context.applicationContext, this)
+    private val appContext = context.applicationContext
+    private var tts: TextToSpeech? = null
     private var isReady: Boolean = false
     private var pendingText: String? = null
 
     override fun onInit(status: Int) {
+        val instance = tts ?: return
         if (status == TextToSpeech.SUCCESS) {
-            val result = tts.setLanguage(Locale.US)
+            val result = instance.setLanguage(Locale.US)
             isReady = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
-            tts.setSpeechRate(0.95f)
+            instance.setSpeechRate(0.95f)
             pendingText?.let {
                 speak(it)
                 pendingText = null
@@ -28,20 +31,23 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     fun speak(text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
+        val instance = tts ?: TextToSpeech(appContext, this).also { tts = it }
         if (!isReady) {
             pendingText = clean
             return
         }
-        tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "el_${clean.hashCode()}")
+        instance.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "el_${clean.hashCode()}")
     }
 
     fun stop() {
-        tts.stop()
+        tts?.stop()
     }
 
     fun shutdown() {
         pendingText = null
-        tts.stop()
-        tts.shutdown()
+        isReady = false
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
     }
 }

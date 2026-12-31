@@ -28,11 +28,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import uniffi.englishlab_core.ItemProgress
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,10 +60,19 @@ fun ReviewScreen(
         return
     }
 
-    val favorites = remember { rustBridge.favorites() }
-    val dueIrregular = remember { rustBridge.dueItems(ItemType.IRREGULAR, 30u) }
-    val duePhrasal = remember { rustBridge.dueItems(ItemType.PHRASAL, 30u) }
-    val dueAll = remember(dueIrregular, duePhrasal) { dueIrregular + duePhrasal }
+    var favorites by remember { mutableStateOf<List<ItemProgress>>(emptyList()) }
+    var dueAll by remember { mutableStateOf<List<ItemProgress>>(emptyList()) }
+
+    LaunchedEffect(rustBridge) {
+        val loaded = withContext(Dispatchers.IO) {
+            val favs = rustBridge.favorites()
+            val due = rustBridge.dueItems(ItemType.IRREGULAR, 30u) +
+                rustBridge.dueItems(ItemType.PHRASAL, 30u)
+            favs to due
+        }
+        favorites = loaded.first
+        dueAll = loaded.second
+    }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var showTip by remember { mutableStateOf(true) }

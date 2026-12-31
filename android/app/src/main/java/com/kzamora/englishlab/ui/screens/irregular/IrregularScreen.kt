@@ -51,10 +51,15 @@ import com.kzamora.englishlab.ui.components.TealFilterChip
 import com.kzamora.englishlab.ui.components.TtsActionButton
 import com.kzamora.englishlab.ui.components.WordSlotsRow
 import com.kzamora.englishlab.ui.theme.LabColors
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.englishlab_core.IrregularVerb
 import uniffi.englishlab_core.ItemType
 import uniffi.englishlab_core.LetterTile
+import uniffi.englishlab_core.LevelStatus
 import java.io.File
 
 private enum class TriadStage(val label: String, val shortLabel: String) {
@@ -75,10 +80,24 @@ fun IrregularScreen(
         return
     }
 
-    val levels = remember { rustBridge.levelStatuses(ItemType.IRREGULAR) }
-    var selectedLevelId by remember { mutableIntStateOf(levels.firstOrNull()?.level?.id ?: 1) }
-    val verbs = remember(selectedLevelId) { rustBridge.irregularVerbsByLevel(selectedLevelId) }
+    var levels by remember { mutableStateOf<List<LevelStatus>>(emptyList()) }
+    var selectedLevelId by remember { mutableIntStateOf(1) }
+    var verbs by remember { mutableStateOf<List<IrregularVerb>>(emptyList()) }
     var verbIndex by remember(selectedLevelId) { mutableIntStateOf(0) }
+
+    LaunchedEffect(rustBridge) {
+        val loadedLevels = withContext(Dispatchers.IO) {
+            rustBridge.levelStatuses(ItemType.IRREGULAR)
+        }
+        levels = loadedLevels
+        loadedLevels.firstOrNull()?.level?.id?.let { selectedLevelId = it }
+    }
+
+    LaunchedEffect(rustBridge, selectedLevelId) {
+        verbs = withContext(Dispatchers.IO) {
+            rustBridge.irregularVerbsByLevel(selectedLevelId)
+        }
+    }
     val currentVerb = verbs.getOrNull(verbIndex)
 
     if (currentVerb == null) {
@@ -143,10 +162,13 @@ private fun IrregularTriadContent(
     var chosenTiles by remember(verb.id, verbIndex, stage) { mutableStateOf<List<LetterTile>>(emptyList()) }
     var wrongFlashCount by remember(verb.id, verbIndex, stage) { mutableIntStateOf(0) }
     var isWrongFlash by remember(verb.id, verbIndex, stage) { mutableStateOf(false) }
-    var isFavorite by remember(verb.id) {
-        mutableStateOf(
+    var isFavorite by remember(verb.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(verb.id, rustBridge) {
+        isFavorite = withContext(Dispatchers.IO) {
             rustBridge.favorites(ItemType.IRREGULAR).any { it.itemId == verb.id }
-        )
+        }
     }
 
     val targetWord = when (stage) {
@@ -168,7 +190,7 @@ private fun IrregularTriadContent(
     LaunchedEffect(wrongFlashCount) {
         if (wrongFlashCount > 0) {
             isWrongFlash = true
-            delay(450L)
+            delay(320L)
             isWrongFlash = false
         }
     }
@@ -178,9 +200,11 @@ private fun IrregularTriadContent(
             tts.speak(targetWord)
             if (stage == TriadStage.PARTICIPLE) {
                 val quality: UByte = if (mistakes == 0) 5u else 3u
-                rustBridge.recordReview(ItemType.IRREGULAR, verb.id, quality, 0L)
+                scope.launch(Dispatchers.IO) {
+                    rustBridge.recordReview(ItemType.IRREGULAR, verb.id, quality, 0L)
+                }
             }
-            delay(550L)
+            delay(300L)
             when (stage) {
                 TriadStage.BASE -> stage = TriadStage.PAST
                 TriadStage.PAST -> stage = TriadStage.PARTICIPLE
@@ -232,7 +256,13 @@ private fun IrregularTriadContent(
                     icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = "Favorite",
                     tint = if (isFavorite) LabColors.Purple else LabColors.InkPrimary,
-                    onClick = { isFavorite = rustBridge.toggleFavorite(ItemType.IRREGULAR, verb.id) }
+                    onClick = {
+                        isFavorite = !isFavorite
+                        scope.launch(Dispatchers.IO) {
+                            val actual = rustBridge.toggleFavorite(ItemType.IRREGULAR, verb.id)
+                            withContext(Dispatchers.Main) { isFavorite = actual }
+                        }
+                    }
                 )
             }
 
@@ -257,7 +287,7 @@ private fun IrregularTriadContent(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
                     color = LabColors.CardWhite,
-                    shadowElevation = 2.dp
+                    border = BorderStroke(1.dp, LabColors.BorderSubtle)
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
@@ -339,7 +369,7 @@ private fun IrregularTriadContent(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
                     color = LabColors.CardWhite,
-                    shadowElevation = 2.dp
+                    border = BorderStroke(1.dp, LabColors.BorderSubtle)
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),

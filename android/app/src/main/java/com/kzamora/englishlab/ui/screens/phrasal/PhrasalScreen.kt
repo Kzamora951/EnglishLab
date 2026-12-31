@@ -1,5 +1,6 @@
 package com.kzamora.englishlab.ui.screens.phrasal
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -48,10 +49,15 @@ import com.kzamora.englishlab.ui.components.TtsActionButton
 import com.kzamora.englishlab.ui.components.WordSlotsRow
 import com.kzamora.englishlab.ui.screens.irregular.MissingEngineNotice
 import com.kzamora.englishlab.ui.theme.LabColors
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.englishlab_core.Formality
 import uniffi.englishlab_core.ItemType
 import uniffi.englishlab_core.LetterTile
+import uniffi.englishlab_core.LevelStatus
 import uniffi.englishlab_core.PhrasalVerb
 import uniffi.englishlab_core.Separability
 import java.io.File
@@ -75,32 +81,52 @@ fun PhrasalScreen(
     }
 
     var grouping by remember { mutableStateOf(PhrasalGrouping.BASE_VERB) }
-    val baseVerbs = remember { rustBridge.baseVerbs() }
-    val particles = remember { rustBridge.particles() }
-    val levels = remember { rustBridge.levelStatuses(ItemType.PHRASAL) }
+    var baseVerbs by remember { mutableStateOf<List<String>>(emptyList()) }
+    var particles by remember { mutableStateOf<List<String>>(emptyList()) }
+    var levels by remember { mutableStateOf<List<LevelStatus>>(emptyList()) }
 
-    var selectedBase by remember { mutableStateOf(baseVerbs.firstOrNull().orEmpty()) }
-    var selectedParticle by remember { mutableStateOf(particles.firstOrNull().orEmpty()) }
-    var selectedLevel by remember { mutableIntStateOf(levels.firstOrNull()?.level?.id ?: 1) }
-
-    val items = remember(grouping, selectedBase, selectedParticle, selectedLevel) {
-        when (grouping) {
-            PhrasalGrouping.LEVEL -> rustBridge.phrasalVerbsByLevel(selectedLevel)
-            PhrasalGrouping.BASE_VERB -> rustBridge.phrasalVerbsByBase(selectedBase)
-            PhrasalGrouping.PARTICLE -> rustBridge.phrasalVerbsByParticle(selectedParticle)
-        }
-    }
+    var selectedBase by remember { mutableStateOf("") }
+    var selectedParticle by remember { mutableStateOf("") }
+    var selectedLevel by remember { mutableIntStateOf(1) }
+    var items by remember { mutableStateOf<List<PhrasalVerb>>(emptyList()) }
     var itemIndex by remember(grouping, selectedBase, selectedParticle, selectedLevel) {
         mutableIntStateOf(0)
     }
-    val current = items.getOrNull(itemIndex)
 
-    var isFavorite by remember(current?.id) {
-        mutableStateOf(
-            current?.let { verb ->
-                rustBridge.favorites(ItemType.PHRASAL).any { it.itemId == verb.id }
-            } ?: false
-        )
+    LaunchedEffect(rustBridge) {
+        val loaded = withContext(Dispatchers.IO) {
+            Triple(
+                rustBridge.baseVerbs(),
+                rustBridge.particles(),
+                rustBridge.levelStatuses(ItemType.PHRASAL)
+            )
+        }
+        baseVerbs = loaded.first
+        particles = loaded.second
+        levels = loaded.third
+        selectedBase = loaded.first.firstOrNull().orEmpty()
+        selectedParticle = loaded.second.firstOrNull().orEmpty()
+        loaded.third.firstOrNull()?.level?.id?.let { selectedLevel = it }
+    }
+
+    LaunchedEffect(rustBridge, grouping, selectedBase, selectedParticle, selectedLevel) {
+        items = withContext(Dispatchers.IO) {
+            when (grouping) {
+                PhrasalGrouping.LEVEL -> rustBridge.phrasalVerbsByLevel(selectedLevel)
+                PhrasalGrouping.BASE_VERB -> if (selectedBase.isEmpty()) emptyList() else rustBridge.phrasalVerbsByBase(selectedBase)
+                PhrasalGrouping.PARTICLE -> if (selectedParticle.isEmpty()) emptyList() else rustBridge.phrasalVerbsByParticle(selectedParticle)
+            }
+        }
+    }
+    val current = items.getOrNull(itemIndex)
+    val scope = rememberCoroutineScope()
+
+    var isFavorite by remember(current?.id) { mutableStateOf(false) }
+    LaunchedEffect(current?.id, rustBridge) {
+        val verbId = current?.id ?: return@LaunchedEffect
+        isFavorite = withContext(Dispatchers.IO) {
+            rustBridge.favorites(ItemType.PHRASAL).any { it.itemId == verbId }
+        }
     }
     var isCompleted by remember(current?.id, itemIndex) { mutableStateOf(false) }
 
@@ -139,7 +165,11 @@ fun PhrasalScreen(
                     tint = if (isFavorite) LabColors.Purple else LabColors.InkPrimary,
                     onClick = {
                         current?.let { verb ->
-                            isFavorite = rustBridge.toggleFavorite(ItemType.PHRASAL, verb.id)
+                            isFavorite = !isFavorite
+                            scope.launch(Dispatchers.IO) {
+                                val actual = rustBridge.toggleFavorite(ItemType.PHRASAL, verb.id)
+                                withContext(Dispatchers.Main) { isFavorite = actual }
+                            }
                         }
                     }
                 )
@@ -267,7 +297,7 @@ private fun PhrasalGameCard(
     LaunchedEffect(wrongFlashCount) {
         if (wrongFlashCount > 0) {
             isWrongFlash = true
-            delay(450L)
+            delay(320L)
             isWrongFlash = false
         }
     }
@@ -276,7 +306,9 @@ private fun PhrasalGameCard(
         if (isComplete && !isCompleted) {
             tts.speak(verb.fullForm)
             val quality: UByte = if (mistakes == 0) 4u else 3u
-            rustBridge.recordReview(ItemType.PHRASAL, verb.id, quality, 0L)
+            withContext(Dispatchers.IO) {
+                rustBridge.recordReview(ItemType.PHRASAL, verb.id, quality, 0L)
+            }
             onCompletedChange(true)
         }
     }
@@ -296,7 +328,7 @@ private fun PhrasalGameCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = LabColors.CardWhite,
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, LabColors.BorderSubtle)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),

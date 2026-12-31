@@ -29,10 +29,15 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import uniffi.englishlab_core.SearchResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -65,7 +70,14 @@ fun DictionaryScreen(
 
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(DictionaryFilter.ALL) }
-    val results = remember(query) { rustBridge.search(query, 80u) }
+    var results by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
+
+    LaunchedEffect(query, rustBridge) {
+        if (query.isNotBlank()) delay(120L)
+        results = withContext(Dispatchers.IO) {
+            rustBridge.search(query, 80u)
+        }
+    }
     val filteredResults = remember(results, filter) {
         when (filter) {
             DictionaryFilter.ALL -> results

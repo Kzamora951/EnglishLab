@@ -1,6 +1,10 @@
 package com.kzamora.englishlab.ui.components
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -64,7 +68,8 @@ fun CircleIconButton(
         modifier = modifier.size(44.dp),
         shape = CircleShape,
         color = containerColor,
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, LabColors.BorderSubtle),
+        shadowElevation = 0.dp
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -325,10 +330,12 @@ fun LocalWebpGuideImage(
     hintLabel: String,
     modifier: Modifier = Modifier
 ) {
-    val bitmap = remember(imagesDir, relativePath) {
-        val file = File(imagesDir, relativePath)
-        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
-    }
+    val bitmap = produceState<Bitmap?>(initialValue = null, imagesDir, relativePath) {
+        value = withContext(Dispatchers.IO) {
+            val file = File(imagesDir, relativePath)
+            if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
+        }
+    }.value
 
     Surface(
         modifier = modifier

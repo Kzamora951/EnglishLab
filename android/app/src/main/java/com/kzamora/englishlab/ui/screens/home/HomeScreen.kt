@@ -1,5 +1,6 @@
 package com.kzamora.englishlab.ui.screens.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,19 +58,25 @@ fun HomeScreen(
     onOpenReview: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val catalogVersion = remember(rustBridge) {
-        rustBridge?.let { runCatching { it.catalogVersion().toString() }.getOrNull() }
-    }
-    val dueCount = remember(rustBridge) {
-        rustBridge?.let { bridge ->
-            runCatching {
-                bridge.dueItems(ItemType.IRREGULAR, 50u).size +
-                    bridge.dueItems(ItemType.PHRASAL, 50u).size
-            }.getOrDefault(0)
-        } ?: 0
-    }
-    val favoritesCount = remember(rustBridge) {
-        rustBridge?.let { runCatching { it.favorites().size }.getOrDefault(0) } ?: 0
+    var catalogVersion by remember { mutableStateOf<String?>(null) }
+    var dueCount by remember { mutableIntStateOf(0) }
+    var favoritesCount by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(rustBridge) {
+        if (rustBridge != null) {
+            val loaded = withContext(Dispatchers.IO) {
+                val version = runCatching { rustBridge.catalogVersion().toString() }.getOrNull()
+                val due = runCatching {
+                    rustBridge.dueItems(ItemType.IRREGULAR, 50u).size +
+                        rustBridge.dueItems(ItemType.PHRASAL, 50u).size
+                }.getOrDefault(0)
+                val favs = runCatching { rustBridge.favorites().size }.getOrDefault(0)
+                Triple(version, due, favs)
+            }
+            catalogVersion = loaded.first
+            dueCount = loaded.second
+            favoritesCount = loaded.third
+        }
     }
 
     Column(
@@ -95,7 +109,7 @@ fun HomeScreen(
             Surface(
                 shape = RoundedCornerShape(50),
                 color = LabColors.CardWhite,
-                shadowElevation = 1.dp
+                border = BorderStroke(1.dp, LabColors.BorderSubtle)
             ) {
                 Text(
                     text = if (catalogVersion != null) "Catalog v$catalogVersion" else "Engine pending",
@@ -161,7 +175,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             color = LabColors.CardWhite,
-            shadowElevation = 2.dp
+            border = BorderStroke(1.dp, LabColors.BorderSubtle)
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
@@ -208,7 +222,7 @@ fun HomeScreen(
                 .clickable(onClick = onOpenSettings),
             shape = RoundedCornerShape(20.dp),
             color = LabColors.CardWhite,
-            shadowElevation = 1.dp
+            border = BorderStroke(1.dp, LabColors.BorderSubtle)
         ) {
             Row(
                 modifier = Modifier
@@ -267,7 +281,7 @@ private fun HomeGridCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
         color = LabColors.CardWhite,
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, LabColors.BorderSubtle)
     ) {
         Column(
             modifier = Modifier
