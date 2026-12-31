@@ -27,7 +27,7 @@ class WordOfDayWidget : AppWidgetProvider() {
         val seed = dateKey.hashCode().toLong().let { if (it < 0) -it else it }.toULong()
 
         var titleText = "give up"
-        var subtitleText = "rendirse  |  = quit"
+        var subtitleText = "stop trying  |  = quit"
 
         if (bridge != null) {
             runCatching {

@@ -54,7 +54,7 @@ object CatalogUpdater {
                 }
             }
         } catch (ex: Exception) {
-            CatalogUpdateResult.Failed(ex.message ?: "Error al actualizar el catalogo OTA.")
+            CatalogUpdateResult.Failed(ex.message ?: "Failed to update OTA catalog.")
         }
     }
 
@@ -77,7 +77,7 @@ object CatalogUpdater {
         val actualCatalogHash = sha256Hex(tempCatalog)
         if (!actualCatalogHash.equals(catalogSha256, ignoreCase = true)) {
             tempCatalog.delete()
-            return CatalogUpdateResult.Failed("Hash SHA-256 invalido para catalog.db.")
+            return CatalogUpdateResult.Failed("Invalid SHA-256 hash for catalog.db.")
         }
 
         // Descargar solo imagenes nuevas o modificadas
@@ -91,7 +91,7 @@ object CatalogUpdater {
             if (!actualImgHash.equals(asset.sha256, ignoreCase = true)) {
                 tempImg.delete()
                 tempCatalog.delete()
-                return CatalogUpdateResult.Failed("Hash SHA-256 invalido para imagen ${asset.path}.")
+                return CatalogUpdateResult.Failed("Invalid SHA-256 hash for image ${asset.path}.")
             }
             replaceFile(tempImg, targetFile)
             downloadedCount += 1
@@ -129,7 +129,7 @@ object CatalogUpdater {
         try {
             val code = conn.responseCode
             if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code al consultar manifest.json")
+                throw IllegalStateException("HTTP $code while checking manifest.json")
             }
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
@@ -146,7 +146,7 @@ object CatalogUpdater {
         try {
             val code = conn.responseCode
             if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code al descargar $urlString")
+                throw IllegalStateException("HTTP $code while downloading $urlString")
             }
             conn.inputStream.use { input ->
                 target.outputStream().use { output ->

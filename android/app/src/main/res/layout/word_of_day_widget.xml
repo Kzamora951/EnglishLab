@@ -10,7 +10,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="PALABRA DEL DIA"
+        android:text="WORD OF THE DAY"
         android:textColor="#D0E4FF"
         android:textSize="11sp"
         android:textStyle="bold" />
@@ -30,7 +30,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="rendirse"
+        android:text="stop trying"
         android:textColor="#EBF3FF"
         android:textSize="13sp" />
 

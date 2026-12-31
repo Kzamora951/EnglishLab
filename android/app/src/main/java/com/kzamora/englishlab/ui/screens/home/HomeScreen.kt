@@ -1,25 +1,44 @@
 package com.kzamora.englishlab.ui.screens.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kzamora.englishlab.core.RustBridge
+import com.kzamora.englishlab.ui.components.SoftPillButton
+import com.kzamora.englishlab.ui.theme.LabColors
 import uniffi.englishlab_core.ItemType
 
 @Composable
@@ -49,115 +68,271 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(LabColors.Canvas)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = "EnglishLab",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Sesiones offline de 10 a 25 minutos para dominar verbos irregulares y phrasal verbs.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (catalogVersion != null) {
-                        "Catalogo local v$catalogVersion"
-                    } else {
-                        "Motor Rust pendiente de compilar (.so)"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    text = "Hi there!",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LabColors.InkPrimary
                 )
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Pendientes de repaso SRS: $dueCount  |  Favoritos: $favoritesCount",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "What would you like to practice today?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LabColors.InkSecondary
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = LabColors.CardWhite,
+                shadowElevation = 1.dp
+            ) {
+                Text(
+                    text = if (catalogVersion != null) "Catalog v$catalogVersion" else "Engine pending",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (catalogVersion != null) LabColors.Purple else LabColors.InkSecondary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
         }
 
-        ModuleCard(
-            title = "Verbos Irregulares",
-            description = "55 verbos en 5 niveles con mecanica de triada y ejemplos bajo demanda.",
-            actionLabel = "Practicar irregulares",
-            onClick = onOpenIrregular
-        )
+        Spacer(modifier = Modifier.height(2.dp))
 
-        ModuleCard(
-            title = "Phrasal Verbs",
-            description = "32 phrasal verbs agrupados por verbo base o particula con ficha tecnica.",
-            actionLabel = "Practicar phrasal verbs",
-            onClick = onOpenPhrasal
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeGridCard(
+                title = "Irregular\nVerbs",
+                actionLabel = "Practice",
+                icon = Icons.Rounded.Edit,
+                badgeBg = LabColors.PurpleSoft,
+                iconTint = LabColors.Purple,
+                onClick = onOpenIrregular,
+                modifier = Modifier.weight(1f)
+            )
+            HomeGridCard(
+                title = "Phrasal\nVerbs",
+                actionLabel = "Explore",
+                icon = Icons.AutoMirrored.Rounded.List,
+                badgeBg = LabColors.TealSoft,
+                iconTint = LabColors.Teal,
+                onClick = onOpenPhrasal,
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeGridCard(
+                title = "SRS\nReview",
+                actionLabel = "$dueCount due",
+                icon = Icons.Rounded.Refresh,
+                badgeBg = LabColors.LimeBg,
+                iconTint = LabColors.InkPrimary,
+                onClick = onOpenReview,
+                modifier = Modifier.weight(1f)
+            )
+            HomeGridCard(
+                title = "Offline\nDictionary",
+                actionLabel = "Search",
+                icon = Icons.Rounded.Search,
+                badgeBg = LabColors.PurpleSoft,
+                iconTint = LabColors.Purple,
+                onClick = onOpenDictionary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = LabColors.CardWhite,
+            shadowElevation = 2.dp
+        ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Herramientas rapidas",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                OutlinedButton(
-                    onClick = onOpenDictionary,
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Diccionario global offline")
+                    Text(
+                        text = "Keep your progress going",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = LabColors.InkPrimary
+                    )
+                    SoftPillButton(
+                        label = "See all",
+                        onClick = onOpenReview
+                    )
                 }
-                OutlinedButton(
-                    onClick = onOpenReview,
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Favoritos y repaso rapido ($dueCount pendientes)")
-                }
-                OutlinedButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Actualizaciones OTA y APK")
+                    StatPill(
+                        label = "Due for review",
+                        value = "$dueCount",
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatPill(
+                        label = "Favorites",
+                        value = "$favoritesCount",
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(onClick = onOpenSettings),
+            shape = RoundedCornerShape(20.dp),
+            color = LabColors.CardWhite,
+            shadowElevation = 1.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LabColors.PillSurface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = null,
+                        tint = LabColors.InkPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "OTA & APK Updates",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = LabColors.InkPrimary
+                    )
+                    Text(
+                        text = "Manage offline content and app versions",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabColors.InkSecondary
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(100.dp))
+    }
+}
+
+@Composable
+private fun HomeGridCard(
+    title: String,
+    actionLabel: String,
+    icon: ImageVector,
+    badgeBg: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        color = LabColors.CardWhite,
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LabColors.InkPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(badgeBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            SoftPillButton(
+                label = actionLabel,
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
 
 @Composable
-private fun ModuleCard(
-    title: String,
-    description: String,
-    actionLabel: String,
-    onClick: () -> Unit
+private fun StatPill(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(actionLabel)
-            }
-        }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(LabColors.PillSurface)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = LabColors.InkPrimary
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = LabColors.InkSecondary
+        )
     }
 }

@@ -7,20 +7,24 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,6 +46,8 @@ import com.kzamora.englishlab.ota.ApkReleaseInfo
 import com.kzamora.englishlab.ota.ApkUpdater
 import com.kzamora.englishlab.ota.CatalogUpdateResult
 import com.kzamora.englishlab.ota.CatalogUpdater
+import com.kzamora.englishlab.ui.components.SoftPillButton
+import com.kzamora.englishlab.ui.theme.LabColors
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -53,8 +60,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var otaStatus by remember { mutableStateOf("Sin comprobar en esta sesion.") }
-    var apkStatus by remember { mutableStateOf("Version actual: ${BuildConfig.VERSION_NAME}") }
+    var otaStatus by remember { mutableStateOf("Not checked this session.") }
+    var apkStatus by remember { mutableStateOf("Current version: ${BuildConfig.VERSION_NAME}") }
     var pendingRelease by remember { mutableStateOf<ApkReleaseInfo?>(null) }
     var activeDownloadId by remember { mutableLongStateOf(-1L) }
 
@@ -69,10 +76,10 @@ fun SettingsScreen(
                         release.apkFileName
                     )
                     if (apkFile.exists()) {
-                        apkStatus = "Descarga completa. Abriendo instalador..."
+                        apkStatus = "Download complete. Opening installer..."
                         ApkUpdater.launchInstaller(ctx, apkFile)
                     } else {
-                        apkStatus = "No se encontro el APK descargado."
+                        apkStatus = "Downloaded APK was not found."
                     }
                 }
             }
@@ -91,86 +98,130 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp),
+            .background(LabColors.Canvas)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Actualizaciones",
+                text = "Settings & Updates",
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = LabColors.InkPrimary
             )
-            TextButton(onClick = onBack) { Text("Inicio") }
+            Text(
+                text = "Keep your offline catalog and app up to date.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabColors.InkSecondary
+            )
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = LabColors.CardWhite,
+            border = BorderStroke(1.dp, LabColors.BorderSubtle)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
-                    text = "Contenido OTA (GitHub Pages)",
+                    text = "OTA Content (GitHub Pages)",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    color = LabColors.InkPrimary
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = otaStatus,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = LabColors.PillSurface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = otaStatus,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabColors.InkSecondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
                 Button(
                     enabled = rustBridge != null,
                     onClick = {
                         val bridge = rustBridge ?: return@Button
-                        otaStatus = "Consultando manifest.json..."
+                        otaStatus = "Checking manifest.json..."
                         scope.launch {
                             otaStatus = when (val res = CatalogUpdater.checkAndUpdate(paths, bridge)) {
                                 is CatalogUpdateResult.UpToDate ->
-                                    "Catalogo al dia (v${res.version})."
+                                    "Catalog is up to date (v${res.version})."
                                 is CatalogUpdateResult.Updated ->
-                                    "Actualizado a v${res.newVersion} (${res.imagesDownloaded} imagenes nuevas)."
+                                    "Updated to v${res.newVersion} (${res.imagesDownloaded} new images)."
                                 is CatalogUpdateResult.RequiresAppUpdate ->
-                                    "Se requiere nueva APK: ${res.reason}"
+                                    "App update required: ${res.reason}"
                                 is CatalogUpdateResult.Failed ->
                                     "Error: ${res.message}"
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LabColors.Purple,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
                 ) {
-                    Text("Buscar contenido nuevo")
+                    Text(
+                        text = "Check for new content",
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = LabColors.CardWhite,
+            border = BorderStroke(1.dp, LabColors.BorderSubtle)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "App APK (GitHub Releases)",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    color = LabColors.InkPrimary
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = apkStatus,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = LabColors.PillSurface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = apkStatus,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabColors.InkSecondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
+                SoftPillButton(
+                    label = "Check for new APK",
                     onClick = {
-                        apkStatus = "Consultando releases/latest..."
+                        apkStatus = "Checking releases/latest..."
                         scope.launch {
                             when (val res = ApkUpdater.checkLatestRelease(rustBridge)) {
                                 ApkCheckResult.UpToDate -> {
                                     pendingRelease = null
-                                    apkStatus = "Ya tienes la ultima version (${BuildConfig.VERSION_NAME})."
+                                    apkStatus = "You already have the latest version (${BuildConfig.VERSION_NAME})."
                                 }
                                 is ApkCheckResult.UpdateAvailable -> {
                                     pendingRelease = res.release
-                                    apkStatus = "Disponible ${res.release.tagName}. Pulsa descargar."
+                                    apkStatus = "Available: ${res.release.tagName}. Tap download."
                                 }
                                 is ApkCheckResult.Failed -> {
                                     pendingRelease = null
@@ -179,24 +230,35 @@ fun SettingsScreen(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Comprobar nueva APK")
-                }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                )
 
                 pendingRelease?.let { release ->
-                    Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
                             activeDownloadId = ApkUpdater.enqueueApkDownload(context, release)
-                            apkStatus = "Descargando ${release.apkFileName}..."
+                            apkStatus = "Downloading ${release.apkFileName}..."
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LabColors.Teal,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
                     ) {
-                        Text("Descargar e instalar ${release.tagName}")
+                        Text(
+                            text = "Download & install ${release.tagName}",
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(100.dp))
     }
 }

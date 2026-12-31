@@ -47,7 +47,7 @@ object ApkUpdater {
                 val body = try {
                     if (conn.responseCode !in 200..299) {
                         return@withContext ApkCheckResult.Failed(
-                            "HTTP ${conn.responseCode} al consultar GitHub Releases."
+                            "HTTP ${conn.responseCode} while checking GitHub Releases."
                         )
                     }
                     conn.inputStream.bufferedReader().use { it.readText() }
@@ -75,7 +75,7 @@ object ApkUpdater {
                 }
 
                 if (tag.isBlank() || apkUrl.isNullOrBlank() || apkName.isNullOrBlank()) {
-                    return@withContext ApkCheckResult.Failed("La release no contiene un archivo APK.")
+                    return@withContext ApkCheckResult.Failed("The release does not contain an APK file.")
                 }
 
                 val isNewer = rustBridge?.isAppUpdateAvailable(BuildConfig.VERSION_NAME, tag)
@@ -94,15 +94,15 @@ object ApkUpdater {
                     ApkCheckResult.UpToDate
                 }
             } catch (ex: Exception) {
-                ApkCheckResult.Failed(ex.message ?: "Error al comprobar actualizaciones de APK.")
+                ApkCheckResult.Failed(ex.message ?: "Failed to check for APK updates.")
             }
         }
 
     fun enqueueApkDownload(context: Context, release: ApkReleaseInfo): Long {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request = DownloadManager.Request(Uri.parse(release.apkUrl))
-            .setTitle("Actualizacion EnglishLab ${release.tagName}")
-            .setDescription("Descargando paquete APK...")
+            .setTitle("Dakota Update ${release.tagName}")
+            .setDescription("Downloading APK package...")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(
                 context,

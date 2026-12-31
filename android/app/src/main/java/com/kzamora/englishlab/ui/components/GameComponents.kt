@@ -3,38 +3,320 @@ package com.kzamora.englishlab.ui.components
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kzamora.englishlab.ui.theme.LabColors
 import uniffi.englishlab_core.LetterTile
 import java.io.File
+
+@Composable
+fun CircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = LabColors.InkPrimary,
+    containerColor: Color = LabColors.CardWhite
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.size(44.dp),
+        shape = CircleShape,
+        color = containerColor,
+        shadowElevation = 2.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun SoftPillButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(40.dp),
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = LabColors.PillSurface,
+            contentColor = LabColors.InkPrimary
+        ),
+        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun PracticeStepper(
+    steps: List<String>,
+    activeIndex: Int,
+    completedIndices: Set<Int>,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        steps.forEachIndexed { index, label ->
+            val isActive = index == activeIndex
+            val isDone = completedIndices.contains(index) && !isActive
+            val bgColor = when {
+                isActive -> LabColors.Purple
+                isDone -> LabColors.LimeStep
+                else -> LabColors.BorderSubtle
+            }
+            val fgColor = when {
+                isActive -> Color.White
+                isDone -> LabColors.InkPrimary
+                else -> LabColors.InkSecondary
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(bgColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isDone) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = fgColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "${index + 1}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = fgColor
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isActive) LabColors.InkPrimary else LabColors.InkSecondary,
+                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1
+                )
+            }
+
+            if (index < steps.lastIndex) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 13.dp, start = 6.dp, end = 6.dp)
+                        .width(22.dp)
+                        .height(2.dp)
+                        .background(LabColors.BorderSubtle, RoundedCornerShape(2.dp))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SegmentedProgressBar(
+    total: Int,
+    currentIndex: Int,
+    modifier: Modifier = Modifier
+) {
+    val safeTotal = total.coerceAtLeast(1)
+    val segmentCount = safeTotal.coerceAtMost(12)
+    val filledSegments = if (safeTotal <= 12) {
+        (currentIndex + 1).coerceIn(1, segmentCount)
+    } else {
+        (((currentIndex + 1).toFloat() / safeTotal.toFloat()) * segmentCount)
+            .toInt()
+            .coerceIn(1, segmentCount)
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        for (i in 0 until segmentCount) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (i < filledSegments) LabColors.Purple else LabColors.PillSurface)
+            )
+        }
+    }
+}
+
+@Composable
+fun TealFilterChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val container = when {
+        !enabled -> LabColors.PillSurface.copy(alpha = 0.6f)
+        selected -> LabColors.TealSoft
+        else -> LabColors.CardWhite
+    }
+    val borderColor = when {
+        !enabled -> LabColors.BorderSubtle.copy(alpha = 0.5f)
+        selected -> LabColors.Teal
+        else -> LabColors.BorderSubtle
+    }
+    val textColor = when {
+        !enabled -> LabColors.InkSecondary.copy(alpha = 0.5f)
+        selected -> LabColors.Teal
+        else -> LabColors.InkPrimary
+    }
+
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(38.dp),
+        shape = RoundedCornerShape(50),
+        color = container,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = textColor,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+fun PracticeFeedbackBanner(
+    isCorrect: Boolean,
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = if (isCorrect) LabColors.LimeBg else LabColors.CoralBg
+    val titleColor = if (isCorrect) LabColors.InkPrimary else LabColors.CoralText
+    val buttonColor = if (isCorrect) LabColors.LimeButton else LabColors.CoralBorder
+    val buttonTextColor = if (isCorrect) LabColors.InkPrimary else Color.White
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        color = bgColor,
+        shadowElevation = 12.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp
+                ),
+                color = titleColor
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isCorrect) LabColors.InkPrimary else LabColors.CoralText
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+                onClick = onAction,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = buttonColor,
+                    contentColor = buttonTextColor
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun LocalWebpGuideImage(
@@ -48,12 +330,13 @@ fun LocalWebpGuideImage(
         if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
     }
 
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(160.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            .height(148.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = LabColors.PillSurface,
+        border = BorderStroke(1.dp, LabColors.BorderSubtle)
     ) {
         if (bitmap != null) {
             Image(
@@ -62,29 +345,23 @@ fun LocalWebpGuideImage(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(160.dp)
+                    .height(148.dp)
             )
         } else {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(160.dp)
+                    .height(148.dp)
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = hintLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = relativePath,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = hintLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LabColors.InkPrimary,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -95,16 +372,10 @@ fun LocalWebpGuideImage(
 fun WordSlotsRow(
     wordLengths: List<UInt>,
     selectedLetters: List<String>,
-    isCorrect: Boolean?,
-    onSlotTap: (Int) -> Unit,
+    isComplete: Boolean,
+    isWrongFlash: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val borderColor = when (isCorrect) {
-        true -> MaterialTheme.colorScheme.secondary
-        false -> MaterialTheme.colorScheme.error
-        null -> MaterialTheme.colorScheme.outline
-    }
-
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -117,21 +388,33 @@ fun WordSlotsRow(
                 for (i in 0 until count) {
                     val slotIndex = offset + i
                     val letter = selectedLetters.getOrNull(slotIndex).orEmpty()
+                    val isFilled = letter.isNotEmpty()
+                    val bgColor = when {
+                        isWrongFlash -> LabColors.CoralBg
+                        isComplete -> LabColors.LimeBg
+                        isFilled -> LabColors.CardWhite
+                        else -> LabColors.PillSurface
+                    }
+                    val borderColor = when {
+                        isWrongFlash -> LabColors.CoralBorder
+                        isComplete -> LabColors.LimeBorder
+                        isFilled -> LabColors.Purple
+                        else -> LabColors.BorderSubtle
+                    }
+                    val borderWidth = if (isWrongFlash) 2.dp else 1.5.dp
+
                     Surface(
-                        modifier = Modifier
-                            .size(width = 34.dp, height = 42.dp)
-                            .clickable(enabled = letter.isNotEmpty()) {
-                                onSlotTap(slotIndex)
-                            },
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.5.dp, borderColor),
-                        color = MaterialTheme.colorScheme.surface
+                        modifier = Modifier.size(width = 36.dp, height = 44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(borderWidth, borderColor),
+                        color = bgColor
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = letter.uppercase(),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                color = if (isWrongFlash && !isFilled) LabColors.CoralText else LabColors.InkPrimary
                             )
                         }
                     }
@@ -148,44 +431,38 @@ fun ScrambledLetterPad(
     tiles: List<LetterTile>,
     usedIndices: Set<UInt>,
     onTileClick: (LetterTile) -> Unit,
-    onUndo: () -> Unit,
-    onClear: () -> Unit,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            for (tile in tiles) {
-                val used = usedIndices.contains(tile.index)
-                OutlinedButton(
-                    onClick = { onTileClick(tile) },
-                    enabled = !used,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = ButtonDefaults.TextButtonContentPadding,
-                    modifier = Modifier.size(width = 44.dp, height = 44.dp)
-                ) {
-                    Text(
-                        text = tile.ch.uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            TextButton(onClick = onUndo, enabled = usedIndices.isNotEmpty()) {
-                Text("Deshacer")
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            TextButton(onClick = onClear, enabled = usedIndices.isNotEmpty()) {
-                Text("Limpiar")
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        for (tile in tiles) {
+            val used = usedIndices.contains(tile.index)
+            OutlinedButton(
+                onClick = { onTileClick(tile) },
+                enabled = enabled && !used,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(
+                    1.dp,
+                    if (used) LabColors.BorderSubtle.copy(alpha = 0.4f) else LabColors.BorderSubtle
+                ),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (used) LabColors.PillSurface.copy(alpha = 0.5f) else LabColors.CardWhite,
+                    contentColor = LabColors.InkPrimary,
+                    disabledContainerColor = LabColors.PillSurface.copy(alpha = 0.5f),
+                    disabledContentColor = LabColors.InkSecondary.copy(alpha = 0.4f)
+                ),
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(46.dp)
+            ) {
+                Text(
+                    text = tile.ch.uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
@@ -195,38 +472,54 @@ fun ScrambledLetterPad(
 fun ExampleDisclosure(
     label: String,
     sentenceEn: String,
-    sentenceEs: String,
     expanded: Boolean,
     onToggle: () -> Unit,
     onSpeak: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        TextButton(onClick = onToggle) {
-            Text(if (expanded) "Ocultar ejemplo ($label)" else "Ver ejemplo ($label)")
-        }
-        if (expanded) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = LabColors.CardWhite,
+        border = BorderStroke(1.dp, LabColors.BorderSubtle)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = "Example ($label)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LabColors.InkPrimary
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Hide" else "Show",
+                    tint = LabColors.InkSecondary
+                )
+            }
+            if (expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = sentenceEn,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        color = LabColors.InkPrimary
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = sentenceEs,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    TtsActionButton(
+                        label = "Listen to example",
+                        onClick = onSpeak
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    TextButton(onClick = onSpeak) {
-                        Text("Escuchar ejemplo")
-                    }
                 }
             }
         }
@@ -235,15 +528,34 @@ fun ExampleDisclosure(
 
 @Composable
 fun TtsActionButton(
-    label: String = "Escuchar",
+    label: String = "Listen",
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    containerColor: Color = LabColors.PillSurface,
+    contentColor: Color = LabColors.InkPrimary
 ) {
-    OutlinedButton(
+    Button(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        modifier = modifier
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+        modifier = modifier.height(44.dp)
     ) {
-        Text(text = label)
+        Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }

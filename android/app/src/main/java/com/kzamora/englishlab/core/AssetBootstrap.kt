@@ -2,6 +2,7 @@ package com.kzamora.englishlab.core
 
 import android.content.Context
 import android.content.res.AssetManager
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
@@ -14,8 +15,9 @@ data class StoragePaths(
 )
 
 /**
- * Copia los datos iniciales desde assets/data hacia filesDir en el primer arranque.
- * Nunca sobrescribe progress.db ni reemplaza un catalog.db existente sin pasar por OTA.
+ * Copies initial data from assets/data to filesDir on first launch, and upgrades
+ * catalog.db when the bundled catalog_version is newer than the local manifest.json.
+ * Never overwrites progress.db.
  */
 object AssetBootstrap {
     private const val ASSETS_ROOT = "data"
@@ -42,16 +44,31 @@ object AssetBootstrap {
         paths.updatesDir.mkdirs()
 
         val assets = context.assets
-        if (!paths.catalogDb.exists()) {
+        val bundledVersion = readBundledCatalogVersion(assets)
+        val localVersion = readLocalCatalogVersion(paths.manifestFile)
+        val shouldUpgrade = !paths.catalogDb.exists() || bundledVersion > localVersion
+
+        if (shouldUpgrade) {
             copyAssetFile(assets, "$ASSETS_ROOT/$CATALOG_NAME", paths.catalogDb)
-        }
-        if (!paths.manifestFile.exists()) {
+            copyAssetFile(assets, "$ASSETS_ROOT/$MANIFEST_NAME", paths.manifestFile)
+        } else if (!paths.manifestFile.exists()) {
             copyAssetFile(assets, "$ASSETS_ROOT/$MANIFEST_NAME", paths.manifestFile)
         }
         copyAssetTreeIfMissing(assets, "$ASSETS_ROOT/$IMAGES_DIR_NAME", paths.imagesDir)
 
         return paths
     }
+
+    private fun readBundledCatalogVersion(assets: AssetManager): Int = runCatching {
+        assets.open("$ASSETS_ROOT/$MANIFEST_NAME").bufferedReader().use { reader ->
+            JSONObject(reader.readText()).optInt("catalog_version", 0)
+        }
+    }.getOrDefault(0)
+
+    private fun readLocalCatalogVersion(manifestFile: File): Int = runCatching {
+        if (!manifestFile.exists()) return 0
+        JSONObject(manifestFile.readText()).optInt("catalog_version", 0)
+    }.getOrDefault(0)
 
     private fun copyAssetFile(assets: AssetManager, assetPath: String, destination: File) {
         val tempFile = File(destination.parentFile, "${destination.name}.tmp")
