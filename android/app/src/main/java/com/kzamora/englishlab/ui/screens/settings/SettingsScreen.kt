@@ -42,6 +42,7 @@ import com.kzamora.englishlab.BuildConfig
 import com.kzamora.englishlab.core.RustBridge
 import com.kzamora.englishlab.core.StoragePaths
 import com.kzamora.englishlab.ota.ApkCheckResult
+import com.kzamora.englishlab.ota.ApkDownloadResult
 import com.kzamora.englishlab.ota.ApkReleaseInfo
 import com.kzamora.englishlab.ota.ApkUpdater
 import com.kzamora.englishlab.ota.CatalogUpdateResult
@@ -64,29 +65,34 @@ fun SettingsScreen(
     var apkStatus by remember { mutableStateOf("Current version: ${BuildConfig.VERSION_NAME}") }
     var pendingRelease by remember { mutableStateOf<ApkReleaseInfo?>(null) }
     var activeDownloadId by remember { mutableLongStateOf(-1L) }
+    var downloadedApkFile by remember { mutableStateOf<File?>(null) }
 
     DisposableEffect(activeDownloadId, pendingRelease) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-                val release = pendingRelease
-                if (id != -1L && id == activeDownloadId && release != null) {
-                    val apkFile = File(
-                        ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-                        release.apkFileName
-                    )
-                    if (apkFile.exists()) {
-                        apkStatus = "Download complete. Opening installer..."
-                        ApkUpdater.launchInstaller(ctx, apkFile)
-                    } else {
-                        apkStatus = "Downloaded APK was not found."
+                if (id != -1L && id == activeDownloadId) {
+                    when (val res = ApkUpdater.resolveCompletedDownload(ctx, id)) {
+                        is ApkDownloadResult.Ready -> {
+                            downloadedApkFile = res.file
+                            val launched = ApkUpdater.launchInstaller(ctx, res.file)
+                            apkStatus = if (launched) {
+                                "Download complete. Opening installer..."
+                            } else {
+                                "Allow installing unknown apps for Dakota, then tap Install downloaded APK."
+                            }
+                        }
+                        is ApkDownloadResult.Failed -> {
+                            downloadedApkFile = null
+                            apkStatus = res.message
+                        }
                     }
                 }
             }
         }
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
         } else {
             context.registerReceiver(receiver, filter)
         }
@@ -238,6 +244,7 @@ fun SettingsScreen(
                 pendingRelease?.let { release ->
                     Button(
                         onClick = {
+                            downloadedApkFile = null
                             activeDownloadId = ApkUpdater.enqueueApkDownload(context, release)
                             apkStatus = "Downloading ${release.apkFileName}..."
                         },
@@ -255,6 +262,23 @@ fun SettingsScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+                }
+
+                downloadedApkFile?.takeIf { it.exists() }?.let { apkFile ->
+                    SoftPillButton(
+                        label = "Install downloaded APK",
+                        onClick = {
+                            val launched = ApkUpdater.launchInstaller(context, apkFile)
+                            apkStatus = if (launched) {
+                                "Opening installer..."
+                            } else {
+                                "Allow installing unknown apps for Dakota, then tap Install downloaded APK."
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                    )
                 }
             }
         }

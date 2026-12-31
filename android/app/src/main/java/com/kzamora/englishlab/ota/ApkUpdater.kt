@@ -4,7 +4,9 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.kzamora.englishlab.BuildConfig
 import com.kzamora.englishlab.core.RustBridge
@@ -26,6 +28,11 @@ sealed class ApkCheckResult {
     data object UpToDate : ApkCheckResult()
     data class UpdateAvailable(val release: ApkReleaseInfo) : ApkCheckResult()
     data class Failed(val message: String) : ApkCheckResult()
+}
+
+sealed class ApkDownloadResult {
+    data class Ready(val file: File) : ApkDownloadResult()
+    data class Failed(val message: String) : ApkDownloadResult()
 }
 
 /**
@@ -99,6 +106,12 @@ object ApkUpdater {
         }
 
     fun enqueueApkDownload(context: Context, release: ApkReleaseInfo): Long {
+        val downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+        val existingFile = downloadsDir?.let { File(it, release.apkFileName) }
+        if (existingFile != null && existingFile.exists()) {
+            existingFile.delete()
+        }
+
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request = DownloadManager.Request(Uri.parse(release.apkUrl))
             .setTitle("Dakota Update ${release.tagName}")
@@ -114,7 +127,51 @@ object ApkUpdater {
         return manager.enqueue(request)
     }
 
-    fun launchInstaller(context: Context, apkFile: File) {
+    fun resolveCompletedDownload(context: Context, downloadId: Long): ApkDownloadResult {
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val query = DownloadManager.Query().setFilterById(downloadId)
+        manager.query(query)?.use { cursor ->
+            if (!cursor.moveToFirst()) {
+                return ApkDownloadResult.Failed("Download entry was not found.")
+            }
+            val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                return ApkDownloadResult.Failed("Download failed (code $reason).")
+            }
+            val localUriString = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
+                ?: return ApkDownloadResult.Failed("Downloaded file URI is missing.")
+            val path = Uri.parse(localUriString).path
+                ?: return ApkDownloadResult.Failed("Could not resolve downloaded APK path.")
+            val file = File(path)
+            return if (file.exists()) {
+                ApkDownloadResult.Ready(file)
+            } else {
+                ApkDownloadResult.Failed("Downloaded APK file does not exist.")
+            }
+        }
+        return ApkDownloadResult.Failed("Could not query DownloadManager.")
+    }
+
+    fun canInstallPackages(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    fun openUnknownAppSourcesSettings(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val intent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    fun launchInstaller(context: Context, apkFile: File): Boolean {
+        if (!canInstallPackages(context)) {
+            openUnknownAppSourcesSettings(context)
+            return false
+        }
         val authority = "${context.packageName}.fileprovider"
         val contentUri = FileProvider.getUriForFile(context, authority, apkFile)
         val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -123,5 +180,6 @@ object ApkUpdater {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+        return true
     }
 }
