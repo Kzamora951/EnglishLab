@@ -159,6 +159,12 @@ pub struct DailyWidgetItem {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct HomeCounts {
+    pub due_count: u32,
+    pub favorites_count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct LetterTile {
     pub index: u32,
     pub ch: String,

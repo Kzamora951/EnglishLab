@@ -2,6 +2,7 @@ package com.kzamora.englishlab.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.CircularProgressIndicator
@@ -336,6 +337,22 @@ fun PracticeFeedbackBanner(
     }
 }
 
+private val guideImageCache = LruCache<String, ImageBitmap>(24)
+
+private fun decodeSampledImageBitmap(file: File, reqWidth: Int = 720): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    var inSampleSize = 1
+    if (bounds.outWidth > reqWidth) {
+        val halfWidth = bounds.outWidth / 2
+        while (halfWidth / inSampleSize >= reqWidth) {
+            inSampleSize *= 2
+        }
+    }
+    val opts = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+    return BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+}
+
 @Composable
 fun LocalWebpGuideImage(
     imagesDir: File,
@@ -343,10 +360,14 @@ fun LocalWebpGuideImage(
     hintLabel: String,
     modifier: Modifier = Modifier
 ) {
-    val bitmap = produceState<Bitmap?>(initialValue = null, imagesDir, relativePath) {
+    val cached = guideImageCache.get(relativePath)
+    val bitmap = produceState<ImageBitmap?>(initialValue = cached, imagesDir, relativePath) {
+        if (value != null) return@produceState
         value = withContext(Dispatchers.IO) {
-            val file = File(imagesDir, relativePath)
-            if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
+            guideImageCache.get(relativePath) ?: File(imagesDir, relativePath)
+                .takeIf { it.exists() }
+                ?.let { decodeSampledImageBitmap(it) }
+                ?.also { guideImageCache.put(relativePath, it) }
         }
     }.value
 
@@ -360,7 +381,7 @@ fun LocalWebpGuideImage(
     ) {
         if (bitmap != null) {
             Image(
-                bitmap = bitmap.asImageBitmap(),
+                bitmap = bitmap,
                 contentDescription = hintLabel,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -608,13 +629,13 @@ fun DakotaLoadingIndicator(
     speed: Float = 1.5f,
     label: String = "Loading..."
 ) {
-    val context = LocalContext.current
-    val sheet = remember {
-        cachedDakotaSheet ?: BitmapFactory.decodeResource(
-            context.resources,
-            R.drawable.dakota_barking_sheet
-        )?.asImageBitmap()?.also { cachedDakotaSheet = it }
-    }
+    val context = LocalContext.current.applicationContext
+    val sheet = produceState<ImageBitmap?>(initialValue = cachedDakotaSheet) {
+        if (value == null) {
+            preloadDakotaLoadingSheet(context)
+            value = cachedDakotaSheet
+        }
+    }.value
 
     if (sheet == null) {
         Column(

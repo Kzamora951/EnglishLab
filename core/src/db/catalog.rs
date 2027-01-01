@@ -94,7 +94,7 @@ impl CatalogDb {
     }
 
     pub fn get_irregular_verbs_by_level(&self, level_id: i32) -> CoreResult<Vec<IrregularVerb>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT id, level_id, frequency_rank, base_form, past_simple, past_participle,
                     meaning_es, image_path, extra_letters, example_base, example_base_es,
                     example_past, example_past_es, example_participle, example_part_es, is_active
@@ -122,8 +122,21 @@ impl CatalogDb {
         Ok(verb)
     }
 
+    pub fn get_all_phrasal_verbs(&self) -> CoreResult<Vec<PhrasalVerb>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT id, level_id, frequency_rank, base_verb, particle, full_form, meaning_es,
+                    simple_equivalent, separability, formality, image_path, extra_letters,
+                    example_en, example_es, is_active
+             FROM phrasal_verbs
+             WHERE is_active = 1
+             ORDER BY frequency_rank ASC",
+        )?;
+        let rows = stmt.query_map([], map_phrasal_verb)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(CoreError::from)
+    }
+
     pub fn get_phrasal_verbs_by_level(&self, level_id: i32) -> CoreResult<Vec<PhrasalVerb>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT id, level_id, frequency_rank, base_verb, particle, full_form, meaning_es,
                     simple_equivalent, separability, formality, image_path, extra_letters,
                     example_en, example_es, is_active
@@ -136,7 +149,7 @@ impl CatalogDb {
     }
 
     pub fn get_phrasal_verbs_by_base(&self, base_verb: &str) -> CoreResult<Vec<PhrasalVerb>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT id, level_id, frequency_rank, base_verb, particle, full_form, meaning_es,
                     simple_equivalent, separability, formality, image_path, extra_letters,
                     example_en, example_es, is_active
@@ -149,7 +162,7 @@ impl CatalogDb {
     }
 
     pub fn get_phrasal_verbs_by_particle(&self, particle: &str) -> CoreResult<Vec<PhrasalVerb>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT id, level_id, frequency_rank, base_verb, particle, full_form, meaning_es,
                     simple_equivalent, separability, formality, image_path, extra_letters,
                     example_en, example_es, is_active
@@ -178,7 +191,7 @@ impl CatalogDb {
     }
 
     pub fn list_base_verbs(&self) -> CoreResult<Vec<String>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT DISTINCT base_verb
              FROM phrasal_verbs
              WHERE is_active = 1
@@ -189,7 +202,7 @@ impl CatalogDb {
     }
 
     pub fn list_particles(&self) -> CoreResult<Vec<String>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT DISTINCT particle
              FROM phrasal_verbs
              WHERE is_active = 1
@@ -208,7 +221,7 @@ impl CatalogDb {
                 "SELECT id FROM phrasal_verbs WHERE level_id = ?1 AND is_active = 1 ORDER BY frequency_rank ASC"
             }
         };
-        let mut stmt = self.conn.prepare(sql)?;
+        let mut stmt = self.conn.prepare_cached(sql)?;
         let rows = stmt.query_map(params![level_id], |row| row.get(0))?;
         rows.collect::<Result<Vec<_>, _>>().map_err(CoreError::from)
     }
@@ -220,7 +233,7 @@ impl CatalogDb {
         let mut results = Vec::new();
 
         {
-            let mut stmt = self.conn.prepare(
+            let mut stmt = self.conn.prepare_cached(
                 "SELECT id, base_form, past_simple, past_participle, meaning_es, image_path
                  FROM irregular_verbs
                  WHERE is_active = 1
@@ -253,7 +266,7 @@ impl CatalogDb {
         }
 
         {
-            let mut stmt = self.conn.prepare(
+            let mut stmt = self.conn.prepare_cached(
                 "SELECT id, full_form, simple_equivalent, meaning_es, image_path
                  FROM phrasal_verbs
                  WHERE is_active = 1

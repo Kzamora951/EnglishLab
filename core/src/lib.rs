@@ -12,8 +12,9 @@ use db::progress::ProgressDb;
 use error::{CoreError, CoreResult};
 use game::levels::{is_level_completed, mastery_ratio};
 use models::{
-    DailyWidgetItem, IrregularVerb, ItemProgress, ItemType, LevelStatus, LocalImageState, OtaPlan,
-    PhrasalVerb, ScrambledWord, SearchResult, TriadValidation, UserProfile,
+    DailyWidgetItem, HomeCounts, IrregularVerb, ItemProgress, ItemType, LevelStatus,
+    LocalImageState, OtaPlan, PhrasalVerb, ScrambledWord, SearchResult, TriadValidation,
+    UserProfile,
 };
 
 uniffi::setup_scaffolding!();
@@ -80,21 +81,29 @@ impl EnglishLabEngine {
     }
 
     pub fn get_level_statuses(&self, module: ItemType) -> CoreResult<Vec<LevelStatus>> {
-        let catalog = self
-            .catalog
-            .lock()
-            .map_err(|_| CoreError::LockPoisoned("catalog".to_string()))?;
+        let level_items = {
+            let catalog = self
+                .catalog
+                .lock()
+                .map_err(|_| CoreError::LockPoisoned("catalog".to_string()))?;
+            let levels = catalog.get_levels(module)?;
+            let mut items = Vec::with_capacity(levels.len());
+            for level in levels {
+                let ids = catalog.list_item_ids_in_level(module, level.id)?;
+                items.push((level, ids));
+            }
+            items
+        };
+
         let progress = self
             .progress
             .lock()
             .map_err(|_| CoreError::LockPoisoned("progress".to_string()))?;
 
-        let levels = catalog.get_levels(module)?;
-        let mut statuses = Vec::with_capacity(levels.len());
+        let mut statuses = Vec::with_capacity(level_items.len());
         let mut previous_completed = true;
 
-        for level in levels {
-            let ids = catalog.list_item_ids_in_level(module, level.id)?;
+        for (level, ids) in level_items {
             let total_items = ids.len() as u32;
             let mastered_items = progress.count_mastered_in_ids(module, &ids)?;
             let ratio = mastery_ratio(total_items, mastered_items);
@@ -121,6 +130,34 @@ impl EnglishLabEngine {
             .lock()
             .map_err(|_| CoreError::LockPoisoned("catalog".to_string()))?
             .get_irregular_verbs_by_level(level_id)
+    }
+
+    pub fn get_irregular_verb(&self, id: String) -> CoreResult<Option<IrregularVerb>> {
+        self.catalog
+            .lock()
+            .map_err(|_| CoreError::LockPoisoned("catalog".to_string()))?
+            .get_irregular_verb(&id)
+    }
+
+    pub fn get_all_phrasal_verbs(&self) -> CoreResult<Vec<PhrasalVerb>> {
+        self.catalog
+            .lock()
+            .map_err(|_| CoreError::LockPoisoned("catalog".to_string()))?
+            .get_all_phrasal_verbs()
+    }
+
+    pub fn get_phrasal_verb(&self, id: String) -> CoreResult<Option<PhrasalVerb>> {
+        self.catalog
+            .lock()
+            .map_err(|_| CoreError::LockPoisoned("catalog".to_string()))?
+            .get_phrasal_verb(&id)
+    }
+
+    pub fn get_home_counts(&self, now_epoch: i64) -> CoreResult<HomeCounts> {
+        self.progress
+            .lock()
+            .map_err(|_| CoreError::LockPoisoned("progress".to_string()))?
+            .count_home_stats(now_epoch)
     }
 
     pub fn get_phrasal_verbs_by_level(&self, level_id: i32) -> CoreResult<Vec<PhrasalVerb>> {
@@ -210,19 +247,23 @@ impl EnglishLabEngine {
         date_key: String,
         seed: u64,
     ) -> CoreResult<Option<DailyWidgetItem>> {
-        let progress = self
-            .progress
-            .lock()
-            .map_err(|_| CoreError::LockPoisoned("progress".to_string()))?;
-        if let Some(existing) = progress.get_daily_widget(&date_key)? {
-            return Ok(Some(existing));
+        {
+            let progress = self
+                .progress
+                .lock()
+                .map_err(|_| CoreError::LockPoisoned("progress".to_string()))?;
+            if let Some(existing) = progress.get_daily_widget(&date_key)? {
+                return Ok(Some(existing));
+            }
         }
 
-        let catalog = self
-            .catalog
-            .lock()
-            .map_err(|_| CoreError::LockPoisoned("catalog".to_string()))?;
-        let items = catalog.list_all_active_items()?;
+        let items = {
+            let catalog = self
+                .catalog
+                .lock()
+                .map_err(|_| CoreError::LockPoisoned("catalog".to_string()))?;
+            catalog.list_all_active_items()?
+        };
         if items.is_empty() {
             return Ok(None);
         }
@@ -233,6 +274,10 @@ impl EnglishLabEngine {
             item_type,
             item_id,
         };
+        let progress = self
+            .progress
+            .lock()
+            .map_err(|_| CoreError::LockPoisoned("progress".to_string()))?;
         progress.set_daily_widget(&widget)?;
         Ok(Some(widget))
     }

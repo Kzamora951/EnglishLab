@@ -1,6 +1,7 @@
 package com.kzamora.englishlab.core
 
 import uniffi.englishlab_core.EnglishLabEngine
+import uniffi.englishlab_core.HomeCounts
 import uniffi.englishlab_core.ItemType
 import uniffi.englishlab_core.LevelStatus
 import uniffi.englishlab_core.LocalImageState
@@ -29,11 +30,20 @@ class RustBridge private constructor(
 
     fun irregularVerbsByLevel(levelId: Int) = engine.getIrregularVerbsByLevel(levelId)
 
+    fun irregularVerb(id: String) = engine.getIrregularVerb(id)
+
+    fun allPhrasalVerbs() = engine.getAllPhrasalVerbs()
+
     fun phrasalVerbsByLevel(levelId: Int) = engine.getPhrasalVerbsByLevel(levelId)
+
+    fun phrasalVerb(id: String) = engine.getPhrasalVerb(id)
 
     fun phrasalVerbsByBase(baseVerb: String) = engine.getPhrasalVerbsByBase(baseVerb)
 
     fun phrasalVerbsByParticle(particle: String) = engine.getPhrasalVerbsByParticle(particle)
+
+    fun homeCounts(nowEpoch: Long = System.currentTimeMillis() / 1000L): HomeCounts =
+        engine.getHomeCounts(nowEpoch)
 
     fun baseVerbs(): List<String> = engine.listBaseVerbs()
 

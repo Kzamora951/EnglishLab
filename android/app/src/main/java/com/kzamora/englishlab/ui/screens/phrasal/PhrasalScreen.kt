@@ -33,8 +33,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,115 +42,59 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kzamora.englishlab.core.RustBridge
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kzamora.englishlab.core.TtsManager
+import com.kzamora.englishlab.data.StudyRepository
 import com.kzamora.englishlab.ui.components.CircleIconButton
-import com.kzamora.englishlab.ui.components.DAKOTA_MIN_LOADING_MS
 import com.kzamora.englishlab.ui.components.DakotaLoadingIndicator
 import com.kzamora.englishlab.ui.components.ExampleDisclosure
 import com.kzamora.englishlab.ui.components.LocalWebpGuideImage
+import com.kzamora.englishlab.ui.components.MissingEngineNotice
 import com.kzamora.englishlab.ui.components.ScrambledLetterPad
 import com.kzamora.englishlab.ui.components.SegmentedProgressBar
 import com.kzamora.englishlab.ui.components.TealFilterChip
 import com.kzamora.englishlab.ui.components.WordSlotsRow
-import com.kzamora.englishlab.ui.screens.irregular.MissingEngineNotice
+import com.kzamora.englishlab.ui.game.WordSpellingState
+import com.kzamora.englishlab.ui.navigation.simpleViewModelFactory
 import com.kzamora.englishlab.ui.theme.LabColors
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import uniffi.englishlab_core.Formality
-import uniffi.englishlab_core.ItemType
-import uniffi.englishlab_core.LetterTile
-import uniffi.englishlab_core.LevelStatus
 import uniffi.englishlab_core.PhrasalVerb
+import uniffi.englishlab_core.ScrambledWord
 import uniffi.englishlab_core.Separability
 import java.io.File
 
-private enum class PhrasalGrouping(val label: String, val description: String) {
-    LEVEL("By level", "Practice step by step from beginner to advanced levels."),
-    BASE_VERB("All mixed", "Practice all phrasal verbs in random order without filters."),
-    PARTICLE("By particle", "Group by particles like up, out, or off to learn their patterns.")
-}
-
 @Composable
 fun PhrasalScreen(
-    rustBridge: RustBridge?,
+    repository: StudyRepository?,
     tts: TtsManager,
     imagesDir: File,
     onBack: () -> Unit
 ) {
-    if (rustBridge == null) {
+    if (repository == null) {
         MissingEngineNotice("Phrasal Verbs", onBack)
         return
     }
 
-    var selectedGrouping by remember { mutableStateOf<PhrasalGrouping?>(null) }
-    var baseVerbs by remember { mutableStateOf<List<String>>(emptyList()) }
-    var particles by remember { mutableStateOf<List<String>>(emptyList()) }
-    var levels by remember { mutableStateOf<List<LevelStatus>>(emptyList()) }
+    val viewModel: PhrasalViewModel = viewModel(
+        factory = simpleViewModelFactory { PhrasalViewModel(repository) }
+    )
+    val uiState by viewModel.uiState.collectAsState()
+    val grouping = uiState.selectedGrouping
 
-    var selectedParticle by remember { mutableStateOf("") }
-    var selectedLevel by remember { mutableIntStateOf(1) }
-    var items by remember { mutableStateOf<List<PhrasalVerb>?>(null) }
-    var itemIndex by remember(selectedGrouping, selectedParticle, selectedLevel) {
-        mutableIntStateOf(0)
+    BackHandler(enabled = grouping != null) {
+        viewModel.selectGrouping(null)
     }
 
-    BackHandler(enabled = selectedGrouping != null) {
-        selectedGrouping = null
-    }
-
-    LaunchedEffect(rustBridge) {
-        val loaded = withContext(Dispatchers.IO) {
-            Triple(
-                rustBridge.baseVerbs(),
-                rustBridge.particles(),
-                rustBridge.levelStatuses(ItemType.PHRASAL)
-            )
-        }
-        baseVerbs = loaded.first
-        particles = loaded.second
-        levels = loaded.third
-        selectedParticle = loaded.second.randomOrNull().orEmpty()
-        loaded.third.firstOrNull()?.level?.id?.let { selectedLevel = it }
-    }
-
-    LaunchedEffect(rustBridge, selectedGrouping, selectedParticle, selectedLevel) {
-        val grouping = selectedGrouping
-        if (grouping == null) {
-            items = null
-            return@LaunchedEffect
-        }
-        items = null
-        val startMs = android.os.SystemClock.elapsedRealtime()
-        val loadedItems = withContext(Dispatchers.IO) {
-            when (grouping) {
-                PhrasalGrouping.LEVEL -> rustBridge.phrasalVerbsByLevel(selectedLevel)
-                PhrasalGrouping.BASE_VERB -> {
-                    val bases = baseVerbs.ifEmpty { rustBridge.baseVerbs() }
-                    bases.flatMap { rustBridge.phrasalVerbsByBase(it) }.distinctBy { it.id }
-                }
-                PhrasalGrouping.PARTICLE -> if (selectedParticle.isEmpty()) emptyList() else rustBridge.phrasalVerbsByParticle(selectedParticle)
-            }.shuffled()
-        }
-        val remaining = DAKOTA_MIN_LOADING_MS - (android.os.SystemClock.elapsedRealtime() - startMs)
-        if (remaining > 0L) delay(remaining)
-        items = loadedItems
-    }
-
-    val grouping = selectedGrouping
     if (grouping == null) {
         PhrasalModeMenu(
-            onSelect = { selectedGrouping = it },
+            onSelect = { viewModel.selectGrouping(it) },
             onBack = onBack
         )
         return
     }
 
-    val loadedItems = items
-    if (loadedItems == null) {
+    if (uiState.isLoadingItems) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -161,17 +105,10 @@ fun PhrasalScreen(
         }
         return
     }
-    val current = loadedItems.getOrNull(itemIndex)
-    val scope = rememberCoroutineScope()
 
-    var isFavorite by remember(current?.id) { mutableStateOf(false) }
-    LaunchedEffect(current?.id, rustBridge) {
-        val verbId = current?.id ?: return@LaunchedEffect
-        isFavorite = withContext(Dispatchers.IO) {
-            rustBridge.favorites(ItemType.PHRASAL).any { it.itemId == verbId }
-        }
-    }
-    var isCompleted by remember(current?.id, itemIndex) { mutableStateOf(false) }
+    val current = uiState.items.getOrNull(uiState.itemIndex)
+    val isFavorite = current != null && uiState.favoriteIds.contains(current.id)
+    var isCompleted by remember(current?.id, uiState.itemIndex) { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -194,7 +131,7 @@ fun PhrasalScreen(
                 CircleIconButton(
                     icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = "Back",
-                    onClick = { selectedGrouping = null }
+                    onClick = { viewModel.selectGrouping(null) }
                 )
                 Text(
                     text = grouping.label,
@@ -206,15 +143,7 @@ fun PhrasalScreen(
                     icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = "Favorite",
                     tint = if (isFavorite) LabColors.Purple else LabColors.InkPrimary,
-                    onClick = {
-                        current?.let { verb ->
-                            isFavorite = !isFavorite
-                            scope.launch(Dispatchers.IO) {
-                                val actual = rustBridge.toggleFavorite(ItemType.PHRASAL, verb.id)
-                                withContext(Dispatchers.Main) { isFavorite = actual }
-                            }
-                        }
-                    }
+                    onClick = { current?.let { viewModel.toggleFavorite(it.id) } }
                 )
             }
 
@@ -227,21 +156,21 @@ fun PhrasalScreen(
                 ) {
                     when (grouping) {
                         PhrasalGrouping.LEVEL -> {
-                            for (status in levels) {
+                            for (status in uiState.levels) {
                                 TealFilterChip(
                                     label = "L${status.level.id}",
-                                    selected = selectedLevel == status.level.id,
+                                    selected = uiState.selectedLevel == status.level.id,
                                     enabled = status.isUnlocked,
-                                    onClick = { selectedLevel = status.level.id }
+                                    onClick = { viewModel.selectLevel(status.level.id) }
                                 )
                             }
                         }
                         PhrasalGrouping.PARTICLE -> {
-                            for (particle in particles) {
+                            for (particle in uiState.particles) {
                                 TealFilterChip(
                                     label = particle,
-                                    selected = selectedParticle == particle,
-                                    onClick = { selectedParticle = particle }
+                                    selected = uiState.selectedParticle == particle,
+                                    onClick = { viewModel.selectParticle(particle) }
                                 )
                             }
                         }
@@ -253,22 +182,16 @@ fun PhrasalScreen(
             if (current != null) {
                 PhrasalGameCard(
                     verb = current,
-                    itemIndex = itemIndex,
-                    totalItems = loadedItems.size,
+                    itemIndex = uiState.itemIndex,
+                    totalItems = uiState.items.size,
                     isCompleted = isCompleted,
                     onCompletedChange = { isCompleted = it },
                     onNextVerb = {
-                        if (loadedItems.isNotEmpty()) {
-                            if (itemIndex + 1 >= loadedItems.size) {
-                                items = loadedItems.shuffled()
-                                itemIndex = 0
-                                isCompleted = false
-                            } else {
-                                itemIndex += 1
-                            }
-                        }
+                        isCompleted = false
+                        viewModel.nextItem()
                     },
-                    rustBridge = rustBridge,
+                    onRecordReview = { quality -> viewModel.recordReview(current.id, quality) },
+                    scramble = { target, extra, seed -> viewModel.scramble(target, extra, seed) },
                     tts = tts,
                     imagesDir = imagesDir
                 )
@@ -374,40 +297,35 @@ private fun PhrasalGameCard(
     isCompleted: Boolean,
     onCompletedChange: (Boolean) -> Unit,
     onNextVerb: () -> Unit,
-    rustBridge: RustBridge,
+    onRecordReview: (UByte) -> Unit,
+    scramble: (String, String, ULong) -> ScrambledWord,
     tts: TtsManager,
     imagesDir: File
 ) {
-    var chosenTiles by remember(verb.id, itemIndex) { mutableStateOf<List<LetterTile>>(emptyList()) }
-    var mistakes by remember(verb.id, itemIndex) { mutableIntStateOf(0) }
-    var wrongFlashCount by remember(verb.id, itemIndex) { mutableIntStateOf(0) }
+    var spelling by remember(verb.id, itemIndex) {
+        mutableStateOf(
+            WordSpellingState.fromScrambled(
+                verb.fullForm,
+                scramble(verb.fullForm, verb.extraLetters, verb.id.hashCode().toLong().toULong())
+            )
+        )
+    }
     var isWrongFlash by remember(verb.id, itemIndex) { mutableStateOf(false) }
     var showExample by remember(verb.id, itemIndex) { mutableStateOf(false) }
 
-    val expectedCompact = remember(verb.fullForm) { verb.fullForm.replace(" ", "").lowercase() }
-    val scrambled = remember(verb.id, itemIndex) {
-        rustBridge.scramble(verb.fullForm, verb.extraLetters, verb.id.hashCode().toLong().toULong())
-    }
-    val totalSlots = remember(scrambled) { scrambled.wordLengths.sumOf { it.toInt() } }
-    val selectedLetters = remember(chosenTiles) { chosenTiles.map { it.ch } }
-    val usedIndices = remember(chosenTiles) { chosenTiles.map { it.index }.toSet() }
-    val isComplete = chosenTiles.size == totalSlots && totalSlots > 0
-
-    LaunchedEffect(wrongFlashCount) {
-        if (wrongFlashCount > 0) {
+    LaunchedEffect(spelling.wrongFlashCount) {
+        if (spelling.wrongFlashCount > 0) {
             isWrongFlash = true
             delay(320L)
             isWrongFlash = false
         }
     }
 
-    LaunchedEffect(verb.id, itemIndex, isComplete) {
-        if (isComplete && !isCompleted) {
+    LaunchedEffect(verb.id, itemIndex, spelling.isComplete) {
+        if (spelling.isComplete && !isCompleted) {
             tts.speak(verb.fullForm)
-            val quality: UByte = if (mistakes == 0) 4u else 3u
-            withContext(Dispatchers.IO) {
-                rustBridge.recordReview(ItemType.PHRASAL, verb.id, quality, 0L)
-            }
+            val quality: UByte = if (spelling.mistakes == 0) 4u else 3u
+            onRecordReview(quality)
             onCompletedChange(true)
         }
     }
@@ -517,27 +435,22 @@ private fun PhrasalGameCard(
             }
 
             WordSlotsRow(
-                wordLengths = scrambled.wordLengths,
-                selectedLetters = selectedLetters,
-                isComplete = isComplete,
+                wordLengths = spelling.wordLengths,
+                selectedLetters = spelling.selectedLetters,
+                isComplete = spelling.isComplete,
                 isWrongFlash = isWrongFlash
             )
 
             ScrambledLetterPad(
-                tiles = scrambled.tiles,
-                usedIndices = usedIndices,
-                enabled = !isComplete,
+                tiles = spelling.tiles,
+                usedIndices = spelling.usedIndices,
+                enabled = !spelling.isComplete,
                 onTileClick = { tile ->
-                    if (!isComplete && chosenTiles.size < totalSlots) {
-                        val expectedChar = expectedCompact.getOrNull(chosenTiles.size)?.toString()
-                        if (expectedChar != null && tile.ch.equals(expectedChar, ignoreCase = true)) {
-                            chosenTiles = chosenTiles + tile
-                            isWrongFlash = false
-                        } else {
-                            mistakes += 1
-                            wrongFlashCount += 1
-                        }
+                    val next = spelling.tapTile(tile)
+                    if (next.mistakes == spelling.mistakes) {
+                        isWrongFlash = false
                     }
+                    spelling = next
                 }
             )
 

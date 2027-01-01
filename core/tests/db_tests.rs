@@ -129,3 +129,33 @@ fn reloading_catalog_preserves_progress_db() {
     assert_eq!(due[0].item_id, "irr_go");
     assert_eq!(due[0].correct_count, 1);
 }
+
+#[test]
+fn new_direct_lookups_and_home_counts_work() {
+    let dir = tempdir().unwrap();
+    let catalog_path = dir.path().join("catalog.db");
+    let progress_path = dir.path().join("progress.db");
+    {
+        let conn = Connection::open(&catalog_path).unwrap();
+        seed_catalog(&conn, "1");
+    }
+
+    let engine = EnglishLabEngine::open(
+        catalog_path.to_string_lossy().to_string(),
+        progress_path.to_string_lossy().to_string(),
+    )
+    .unwrap();
+
+    assert_eq!(engine.get_all_phrasal_verbs().unwrap().len(), 1);
+    assert_eq!(engine.get_irregular_verb("irr_go".to_string()).unwrap().unwrap().base_form, "go");
+    assert_eq!(engine.get_phrasal_verb("pv_give_up".to_string()).unwrap().unwrap().full_form, "give up");
+    assert!(engine.get_irregular_verb("missing".to_string()).unwrap().is_none());
+
+    let now = 1_700_000_000;
+    engine.toggle_favorite(ItemType::Irregular, "irr_go".to_string()).unwrap();
+    engine.record_review(ItemType::Irregular, "irr_go".to_string(), 1, 1000, now).unwrap();
+
+    let counts = engine.get_home_counts(now + 90_000).unwrap();
+    assert_eq!(counts.favorites_count, 1);
+    assert_eq!(counts.due_count, 1);
+}

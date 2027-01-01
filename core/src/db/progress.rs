@@ -2,7 +2,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::db::schema::PROGRESS_SCHEMA_SQL;
 use crate::error::{CoreError, CoreResult};
-use crate::models::{DailyWidgetItem, ItemProgress, ItemType, UserProfile};
+use crate::models::{DailyWidgetItem, HomeCounts, ItemProgress, ItemType, UserProfile};
 use crate::srs::sm2::apply_sm2;
 
 pub struct ProgressDb {
@@ -12,6 +12,9 @@ pub struct ProgressDb {
 impl ProgressDb {
     pub fn open(path: &str) -> CoreResult<Self> {
         let conn = Connection::open(path)?;
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY;",
+        )?;
         conn.execute_batch(PROGRESS_SCHEMA_SQL)?;
         Ok(Self { conn })
     }
@@ -97,7 +100,8 @@ impl ProgressDb {
             .unwrap_or_else(|| ItemProgress::new(item_type, item_id.to_string()));
         let updated = apply_sm2(&current, quality, now_epoch);
 
-        self.conn.execute(
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute(
             "INSERT INTO item_progress (
                 item_type, item_id, repetitions, interval_days, ease_factor,
                 next_review_at, last_reviewed_at, correct_count, wrong_count,
@@ -128,7 +132,7 @@ impl ProgressDb {
             ],
         )?;
 
-        self.conn.execute(
+        tx.execute(
             "INSERT INTO review_logs (item_type, item_id, quality, duration_ms, reviewed_at)
              VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
@@ -139,6 +143,7 @@ impl ProgressDb {
                 now_epoch,
             ],
         )?;
+        tx.commit()?;
 
         Ok(updated)
     }
@@ -166,7 +171,7 @@ impl ProgressDb {
         let mut results = Vec::new();
         match item_type {
             Some(t) => {
-                let mut stmt = self.conn.prepare(
+                let mut stmt = self.conn.prepare_cached(
                     "SELECT item_type, item_id, repetitions, interval_days, ease_factor,
                             next_review_at, last_reviewed_at, correct_count, wrong_count,
                             is_favorite, is_mastered
@@ -180,7 +185,7 @@ impl ProgressDb {
                 }
             }
             None => {
-                let mut stmt = self.conn.prepare(
+                let mut stmt = self.conn.prepare_cached(
                     "SELECT item_type, item_id, repetitions, interval_days, ease_factor,
                             next_review_at, last_reviewed_at, correct_count, wrong_count,
                             is_favorite, is_mastered
@@ -203,7 +208,7 @@ impl ProgressDb {
         now_epoch: i64,
         limit: u32,
     ) -> CoreResult<Vec<ItemProgress>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT item_type, item_id, repetitions, interval_days, ease_factor,
                     next_review_at, last_reviewed_at, correct_count, wrong_count,
                     is_favorite, is_mastered
@@ -221,7 +226,7 @@ impl ProgressDb {
 
     pub fn count_mastered_in_ids(&self, item_type: ItemType, ids: &[String]) -> CoreResult<u32> {
         let mut mastered = 0u32;
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT is_mastered FROM item_progress WHERE item_type = ?1 AND item_id = ?2",
         )?;
         for id in ids {
@@ -233,6 +238,21 @@ impl ProgressDb {
             }
         }
         Ok(mastered)
+    }
+
+    pub fn count_home_stats(&self, now_epoch: i64) -> CoreResult<HomeCounts> {
+        let mut due_stmt = self
+            .conn
+            .prepare_cached("SELECT COUNT(*) FROM item_progress WHERE next_review_at <= ?1")?;
+        let due_count: u32 = due_stmt.query_row(params![now_epoch], |row| row.get(0))?;
+        let mut fav_stmt = self
+            .conn
+            .prepare_cached("SELECT COUNT(*) FROM item_progress WHERE is_favorite = 1")?;
+        let favorites_count: u32 = fav_stmt.query_row([], |row| row.get(0))?;
+        Ok(HomeCounts {
+            due_count,
+            favorites_count,
+        })
     }
 
     pub fn get_daily_widget(&self, date_key: &str) -> CoreResult<Option<DailyWidgetItem>> {

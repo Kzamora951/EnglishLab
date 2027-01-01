@@ -29,22 +29,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kzamora.englishlab.core.RustBridge
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kzamora.englishlab.core.TtsManager
+import com.kzamora.englishlab.data.StudyRepository
 import com.kzamora.englishlab.ui.components.CircleIconButton
-import com.kzamora.englishlab.ui.components.DAKOTA_MIN_LOADING_MS
 import com.kzamora.englishlab.ui.components.DakotaLoadingIndicator
 import com.kzamora.englishlab.ui.components.LocalWebpGuideImage
+import com.kzamora.englishlab.ui.components.MissingEngineNotice
 import com.kzamora.englishlab.ui.components.PracticeStepper
 import com.kzamora.englishlab.ui.components.ScrambledLetterPad
 import com.kzamora.englishlab.ui.components.SegmentedProgressBar
@@ -52,16 +52,11 @@ import com.kzamora.englishlab.ui.components.SoftPillButton
 import com.kzamora.englishlab.ui.components.TealFilterChip
 import com.kzamora.englishlab.ui.components.TtsActionButton
 import com.kzamora.englishlab.ui.components.WordSlotsRow
+import com.kzamora.englishlab.ui.game.WordSpellingState
+import com.kzamora.englishlab.ui.navigation.simpleViewModelFactory
 import com.kzamora.englishlab.ui.theme.LabColors
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import uniffi.englishlab_core.IrregularVerb
-import uniffi.englishlab_core.ItemType
-import uniffi.englishlab_core.LetterTile
-import uniffi.englishlab_core.LevelStatus
 import java.io.File
 
 private enum class TriadStage(val label: String, val shortLabel: String) {
@@ -72,50 +67,22 @@ private enum class TriadStage(val label: String, val shortLabel: String) {
 
 @Composable
 fun IrregularScreen(
-    rustBridge: RustBridge?,
+    repository: StudyRepository?,
     tts: TtsManager,
     imagesDir: File,
     onBack: () -> Unit
 ) {
-    if (rustBridge == null) {
+    if (repository == null) {
         MissingEngineNotice("Irregular Verbs", onBack)
         return
     }
 
-    var levels by remember { mutableStateOf<List<LevelStatus>>(emptyList()) }
-    var selectedLevelId by remember { mutableIntStateOf(1) }
-    var loadedLevelId by remember { mutableStateOf<Int?>(null) }
-    var verbs by remember { mutableStateOf<List<IrregularVerb>?>(null) }
-    var verbIndex by remember(selectedLevelId) { mutableIntStateOf(0) }
+    val viewModel: IrregularViewModel = viewModel(
+        factory = simpleViewModelFactory { IrregularViewModel(repository) }
+    )
+    val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(rustBridge) {
-        val startMs = android.os.SystemClock.elapsedRealtime()
-        val loaded = withContext(Dispatchers.IO) {
-            val levelStatuses = rustBridge.levelStatuses(ItemType.IRREGULAR)
-            val initialLevelId = levelStatuses.firstOrNull()?.level?.id ?: 1
-            val initialVerbs = rustBridge.irregularVerbsByLevel(initialLevelId).shuffled()
-            Triple(levelStatuses, initialLevelId, initialVerbs)
-        }
-        val remaining = DAKOTA_MIN_LOADING_MS - (android.os.SystemClock.elapsedRealtime() - startMs)
-        if (remaining > 0L) delay(remaining)
-        levels = loaded.first
-        selectedLevelId = loaded.second
-        loadedLevelId = loaded.second
-        verbs = loaded.third
-    }
-
-    LaunchedEffect(rustBridge, selectedLevelId) {
-        if (loadedLevelId == null || loadedLevelId == selectedLevelId) return@LaunchedEffect
-        verbs = null
-        val loadedVerbs = withContext(Dispatchers.IO) {
-            rustBridge.irregularVerbsByLevel(selectedLevelId).shuffled()
-        }
-        verbs = loadedVerbs
-        loadedLevelId = selectedLevelId
-    }
-
-    val loadedVerbs = verbs
-    if (loadedVerbs == null) {
+    if (uiState.isLoading) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -127,7 +94,7 @@ fun IrregularScreen(
         return
     }
 
-    val currentVerb = loadedVerbs.getOrNull(verbIndex)
+    val currentVerb = uiState.verbs.getOrNull(uiState.verbIndex)
 
     if (currentVerb == null) {
         Column(
@@ -154,25 +121,19 @@ fun IrregularScreen(
 
     IrregularTriadContent(
         verb = currentVerb,
-        verbIndex = verbIndex,
-        totalVerbs = loadedVerbs.size,
-        levels = levels.map { it.level.id to it.isUnlocked },
-        selectedLevelId = selectedLevelId,
-        onSelectLevel = { selectedLevelId = it },
-        rustBridge = rustBridge,
+        verbIndex = uiState.verbIndex,
+        totalVerbs = uiState.verbs.size,
+        levels = uiState.levels.map { it.level.id to it.isUnlocked },
+        selectedLevelId = uiState.selectedLevelId,
+        onSelectLevel = { viewModel.selectLevel(it) },
+        isFavorite = uiState.favoriteIds.contains(currentVerb.id),
+        onToggleFavorite = { viewModel.toggleFavorite(currentVerb.id) },
+        onRecordReview = { quality -> viewModel.recordReview(currentVerb.id, quality) },
+        scramble = { target, extra, seed -> viewModel.scramble(target, extra, seed) },
         tts = tts,
         imagesDir = imagesDir,
         onBack = onBack,
-        onNextVerb = {
-            if (loadedVerbs.isNotEmpty()) {
-                if (verbIndex + 1 >= loadedVerbs.size) {
-                    verbs = loadedVerbs.shuffled()
-                    verbIndex = 0
-                } else {
-                    verbIndex += 1
-                }
-            }
-        }
+        onNextVerb = { viewModel.nextVerb() }
     )
 }
 
@@ -184,7 +145,10 @@ private fun IrregularTriadContent(
     levels: List<Pair<Int, Boolean>>,
     selectedLevelId: Int,
     onSelectLevel: (Int) -> Unit,
-    rustBridge: RustBridge,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onRecordReview: (UByte) -> Unit,
+    scramble: (String, String, ULong) -> uniffi.englishlab_core.ScrambledWord,
     tts: TtsManager,
     imagesDir: File,
     onBack: () -> Unit,
@@ -192,51 +156,35 @@ private fun IrregularTriadContent(
 ) {
     var stage by remember(verb.id, verbIndex) { mutableStateOf(TriadStage.BASE) }
     var triadCompleted by remember(verb.id, verbIndex) { mutableStateOf(false) }
-    var mistakes by remember(verb.id, verbIndex) { mutableIntStateOf(0) }
-    var chosenTiles by remember(verb.id, verbIndex, stage) { mutableStateOf<List<LetterTile>>(emptyList()) }
-    var wrongFlashCount by remember(verb.id, verbIndex, stage) { mutableIntStateOf(0) }
+    var totalMistakes by remember(verb.id, verbIndex) { mutableStateOf(0) }
     var isWrongFlash by remember(verb.id, verbIndex, stage) { mutableStateOf(false) }
-    var isFavorite by remember(verb.id) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(verb.id, rustBridge) {
-        isFavorite = withContext(Dispatchers.IO) {
-            rustBridge.favorites(ItemType.IRREGULAR).any { it.itemId == verb.id }
-        }
-    }
 
     val targetWord = when (stage) {
         TriadStage.BASE -> verb.baseForm
         TriadStage.PAST -> verb.pastSimple
         TriadStage.PARTICIPLE -> verb.pastParticiple
     }
-    val expectedCompact = remember(targetWord) { targetWord.replace(" ", "").lowercase() }
-
-    val scrambled = remember(verb.id, verbIndex, stage) {
+    var spelling by remember(verb.id, verbIndex, stage) {
         val seed = (verb.id.hashCode().toLong() * 31L + stage.ordinal.toLong()).toULong()
-        rustBridge.scramble(targetWord, verb.extraLetters, seed)
+        mutableStateOf(
+            WordSpellingState.fromScrambled(targetWord, scramble(targetWord, verb.extraLetters, seed))
+        )
     }
-    val totalSlots = remember(scrambled) { scrambled.wordLengths.sumOf { it.toInt() } }
-    val selectedLetters = remember(chosenTiles) { chosenTiles.map { it.ch } }
-    val usedIndices = remember(chosenTiles) { chosenTiles.map { it.index }.toSet() }
-    val isStageComplete = chosenTiles.size == totalSlots && totalSlots > 0
 
-    LaunchedEffect(wrongFlashCount) {
-        if (wrongFlashCount > 0) {
+    LaunchedEffect(spelling.wrongFlashCount) {
+        if (spelling.wrongFlashCount > 0) {
             isWrongFlash = true
             delay(320L)
             isWrongFlash = false
         }
     }
 
-    LaunchedEffect(verb.id, verbIndex, stage, isStageComplete) {
-        if (isStageComplete && !triadCompleted) {
+    LaunchedEffect(verb.id, verbIndex, stage, spelling.isComplete) {
+        if (spelling.isComplete && !triadCompleted) {
             tts.speak(targetWord)
             if (stage == TriadStage.PARTICIPLE) {
-                val quality: UByte = if (mistakes == 0) 5u else 3u
-                scope.launch(Dispatchers.IO) {
-                    rustBridge.recordReview(ItemType.IRREGULAR, verb.id, quality, 0L)
-                }
+                val quality: UByte = if (totalMistakes == 0) 5u else 3u
+                onRecordReview(quality)
             }
             delay(300L)
             when (stage) {
@@ -247,13 +195,13 @@ private fun IrregularTriadContent(
         }
     }
 
-    val completedStages = remember(stage, isStageComplete, triadCompleted) {
+    val completedStages = remember(stage, spelling.isComplete, triadCompleted) {
         if (triadCompleted) {
             setOf(0, 1, 2)
         } else {
             val set = mutableSetOf<Int>()
             for (i in 0 until stage.ordinal) set.add(i)
-            if (isStageComplete) set.add(stage.ordinal)
+            if (spelling.isComplete) set.add(stage.ordinal)
             set
         }
     }
@@ -290,13 +238,7 @@ private fun IrregularTriadContent(
                     icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = "Favorite",
                     tint = if (isFavorite) LabColors.Purple else LabColors.InkPrimary,
-                    onClick = {
-                        isFavorite = !isFavorite
-                        scope.launch(Dispatchers.IO) {
-                            val actual = rustBridge.toggleFavorite(ItemType.IRREGULAR, verb.id)
-                            withContext(Dispatchers.Main) { isFavorite = actual }
-                        }
-                    }
+                    onClick = onToggleFavorite
                 )
             }
 
@@ -366,27 +308,24 @@ private fun IrregularTriadContent(
                         }
 
                         WordSlotsRow(
-                            wordLengths = scrambled.wordLengths,
-                            selectedLetters = selectedLetters,
-                            isComplete = isStageComplete,
+                            wordLengths = spelling.wordLengths,
+                            selectedLetters = spelling.selectedLetters,
+                            isComplete = spelling.isComplete,
                             isWrongFlash = isWrongFlash
                         )
 
                         ScrambledLetterPad(
-                            tiles = scrambled.tiles,
-                            usedIndices = usedIndices,
-                            enabled = !isStageComplete,
+                            tiles = spelling.tiles,
+                            usedIndices = spelling.usedIndices,
+                            enabled = !spelling.isComplete,
                             onTileClick = { tile ->
-                                if (!isStageComplete && chosenTiles.size < totalSlots) {
-                                    val expectedChar = expectedCompact.getOrNull(chosenTiles.size)?.toString()
-                                    if (expectedChar != null && tile.ch.equals(expectedChar, ignoreCase = true)) {
-                                        chosenTiles = chosenTiles + tile
-                                        isWrongFlash = false
-                                    } else {
-                                        mistakes += 1
-                                        wrongFlashCount += 1
-                                    }
+                                val next = spelling.tapTile(tile)
+                                if (next.mistakes > spelling.mistakes) {
+                                    totalMistakes += 1
+                                } else {
+                                    isWrongFlash = false
                                 }
+                                spelling = next
                             }
                         )
 
@@ -570,53 +509,6 @@ private fun TenseSummaryCard(
                         containerColor = LabColors.CardWhite,
                         contentColor = LabColors.InkPrimary
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun MissingEngineNotice(title: String, onBack: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(LabColors.Canvas)
-            .statusBarsPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = LabColors.CardWhite,
-            shadowElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = LabColors.InkPrimary
-                )
-                Text(
-                    text = "Build the Rust library first with tools/build_android_rust.ps1 to load local data.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LabColors.InkSecondary
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Button(
-                    onClick = onBack,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = LabColors.Purple,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text("Go back")
                 }
             }
         }

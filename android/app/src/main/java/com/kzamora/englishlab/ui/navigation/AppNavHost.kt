@@ -44,6 +44,7 @@ import androidx.navigation.compose.rememberNavController
 import com.kzamora.englishlab.core.RustBridge
 import com.kzamora.englishlab.core.StoragePaths
 import com.kzamora.englishlab.core.TtsManager
+import com.kzamora.englishlab.data.StudyRepository
 import com.kzamora.englishlab.ui.components.preloadDakotaLoadingSheet
 import com.kzamora.englishlab.ui.screens.dictionary.DictionaryScreen
 import com.kzamora.englishlab.ui.screens.home.HomeScreen
@@ -69,6 +70,7 @@ private val TopLevelTabs = listOf(
 @Composable
 fun AppNavHost(
     rustBridge: RustBridge?,
+    repository: StudyRepository?,
     tts: TtsManager,
     paths: StoragePaths
 ) {
@@ -103,7 +105,7 @@ fun AppNavHost(
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
-                    rustBridge = rustBridge,
+                    repository = repository,
                     onOpenIrregular = { navController.navigate(Routes.IRREGULAR) },
                     onOpenPhrasal = { navController.navigate(Routes.PHRASAL) },
                     onOpenDictionary = { navigateToTab(Routes.DICTIONARY) },
@@ -113,7 +115,7 @@ fun AppNavHost(
             }
             composable(Routes.IRREGULAR) {
                 IrregularScreen(
-                    rustBridge = rustBridge,
+                    repository = repository,
                     tts = tts,
                     imagesDir = paths.imagesDir,
                     onBack = { navController.popBackStack() }
@@ -121,7 +123,7 @@ fun AppNavHost(
             }
             composable(Routes.PHRASAL) {
                 PhrasalScreen(
-                    rustBridge = rustBridge,
+                    repository = repository,
                     tts = tts,
                     imagesDir = paths.imagesDir,
                     onBack = { navController.popBackStack() }
@@ -129,14 +131,14 @@ fun AppNavHost(
             }
             composable(Routes.DICTIONARY) {
                 DictionaryScreen(
-                    rustBridge = rustBridge,
+                    repository = repository,
                     tts = tts,
                     onBack = { navigateToTab(Routes.HOME) }
                 )
             }
             composable(Routes.REVIEW) {
                 ReviewScreen(
-                    rustBridge = rustBridge,
+                    repository = repository,
                     onBack = { navigateToTab(Routes.HOME) }
                 )
             }
@@ -144,6 +146,7 @@ fun AppNavHost(
                 SettingsScreen(
                     paths = paths,
                     rustBridge = rustBridge,
+                    onCatalogUpdated = { repository?.notifyDataChanged() },
                     onBack = { navigateToTab(Routes.HOME) }
                 )
             }

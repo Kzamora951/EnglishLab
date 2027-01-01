@@ -762,6 +762,14 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -787,17 +795,25 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_englishlab_core_fn_constructor_englishlabengine_open(`catalogDbPath`: RustBuffer.ByValue,`progressDbPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
+    fun uniffi_englishlab_core_fn_method_englishlabengine_get_all_phrasal_verbs(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_englishlab_core_fn_method_englishlabengine_get_catalog_version(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
     fun uniffi_englishlab_core_fn_method_englishlabengine_get_due_items(`ptr`: Pointer,`itemType`: RustBuffer.ByValue,`nowEpoch`: Long,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_englishlab_core_fn_method_englishlabengine_get_favorites(`ptr`: Pointer,`itemType`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_englishlab_core_fn_method_englishlabengine_get_home_counts(`ptr`: Pointer,`nowEpoch`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_englishlab_core_fn_method_englishlabengine_get_irregular_verb(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_englishlab_core_fn_method_englishlabengine_get_irregular_verbs_by_level(`ptr`: Pointer,`levelId`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_englishlab_core_fn_method_englishlabengine_get_level_statuses(`ptr`: Pointer,`module`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_englishlab_core_fn_method_englishlabengine_get_or_assign_daily_widget(`ptr`: Pointer,`dateKey`: RustBuffer.ByValue,`seed`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_englishlab_core_fn_method_englishlabengine_get_phrasal_verb(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_englishlab_core_fn_method_englishlabengine_get_phrasal_verbs_by_base(`ptr`: Pointer,`baseVerb`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -955,17 +971,25 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_englishlab_core_checksum_func_validate_triad(
     ): Short
+    fun uniffi_englishlab_core_checksum_method_englishlabengine_get_all_phrasal_verbs(
+    ): Short
     fun uniffi_englishlab_core_checksum_method_englishlabengine_get_catalog_version(
     ): Short
     fun uniffi_englishlab_core_checksum_method_englishlabengine_get_due_items(
     ): Short
     fun uniffi_englishlab_core_checksum_method_englishlabengine_get_favorites(
     ): Short
+    fun uniffi_englishlab_core_checksum_method_englishlabengine_get_home_counts(
+    ): Short
+    fun uniffi_englishlab_core_checksum_method_englishlabengine_get_irregular_verb(
+    ): Short
     fun uniffi_englishlab_core_checksum_method_englishlabengine_get_irregular_verbs_by_level(
     ): Short
     fun uniffi_englishlab_core_checksum_method_englishlabengine_get_level_statuses(
     ): Short
     fun uniffi_englishlab_core_checksum_method_englishlabengine_get_or_assign_daily_widget(
+    ): Short
+    fun uniffi_englishlab_core_checksum_method_englishlabengine_get_phrasal_verb(
     ): Short
     fun uniffi_englishlab_core_checksum_method_englishlabengine_get_phrasal_verbs_by_base(
     ): Short
@@ -1025,6 +1049,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_englishlab_core_checksum_func_validate_triad() != 48446.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_all_phrasal_verbs() != 19816.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_catalog_version() != 34027.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1034,6 +1061,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_favorites() != 42677.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_home_counts() != 33332.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_irregular_verb() != 29904.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_irregular_verbs_by_level() != 16063.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1041,6 +1074,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_or_assign_daily_widget() != 38256.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_phrasal_verb() != 20719.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_englishlab_core_checksum_method_englishlabengine_get_phrasal_verbs_by_base() != 16602.toShort()) {
@@ -1511,17 +1547,25 @@ private class JavaLangRefCleanable(
 }
 public interface EnglishLabEngineInterface {
     
+    fun `getAllPhrasalVerbs`(): List<PhrasalVerb>
+    
     fun `getCatalogVersion`(): kotlin.UInt
     
     fun `getDueItems`(`itemType`: ItemType, `nowEpoch`: kotlin.Long, `limit`: kotlin.UInt): List<ItemProgress>
     
     fun `getFavorites`(`itemType`: ItemType?): List<ItemProgress>
     
+    fun `getHomeCounts`(`nowEpoch`: kotlin.Long): HomeCounts
+    
+    fun `getIrregularVerb`(`id`: kotlin.String): IrregularVerb?
+    
     fun `getIrregularVerbsByLevel`(`levelId`: kotlin.Int): List<IrregularVerb>
     
     fun `getLevelStatuses`(`module`: ItemType): List<LevelStatus>
     
     fun `getOrAssignDailyWidget`(`dateKey`: kotlin.String, `seed`: kotlin.ULong): DailyWidgetItem?
+    
+    fun `getPhrasalVerb`(`id`: kotlin.String): PhrasalVerb?
     
     fun `getPhrasalVerbsByBase`(`baseVerb`: kotlin.String): List<PhrasalVerb>
     
@@ -1632,6 +1676,19 @@ open class EnglishLabEngine: Disposable, AutoCloseable, EnglishLabEngineInterfac
     }
 
     
+    @Throws(CoreException::class)override fun `getAllPhrasalVerbs`(): List<PhrasalVerb> {
+            return FfiConverterSequenceTypePhrasalVerb.lift(
+    callWithPointer {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_englishlab_core_fn_method_englishlabengine_get_all_phrasal_verbs(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(CoreException::class)override fun `getCatalogVersion`(): kotlin.UInt {
             return FfiConverterUInt.lift(
     callWithPointer {
@@ -1671,6 +1728,32 @@ open class EnglishLabEngine: Disposable, AutoCloseable, EnglishLabEngineInterfac
     
 
     
+    @Throws(CoreException::class)override fun `getHomeCounts`(`nowEpoch`: kotlin.Long): HomeCounts {
+            return FfiConverterTypeHomeCounts.lift(
+    callWithPointer {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_englishlab_core_fn_method_englishlabengine_get_home_counts(
+        it, FfiConverterLong.lower(`nowEpoch`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CoreException::class)override fun `getIrregularVerb`(`id`: kotlin.String): IrregularVerb? {
+            return FfiConverterOptionalTypeIrregularVerb.lift(
+    callWithPointer {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_englishlab_core_fn_method_englishlabengine_get_irregular_verb(
+        it, FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(CoreException::class)override fun `getIrregularVerbsByLevel`(`levelId`: kotlin.Int): List<IrregularVerb> {
             return FfiConverterSequenceTypeIrregularVerb.lift(
     callWithPointer {
@@ -1703,6 +1786,19 @@ open class EnglishLabEngine: Disposable, AutoCloseable, EnglishLabEngineInterfac
     uniffiRustCallWithError(CoreException) { _status ->
     UniffiLib.INSTANCE.uniffi_englishlab_core_fn_method_englishlabengine_get_or_assign_daily_widget(
         it, FfiConverterString.lower(`dateKey`),FfiConverterULong.lower(`seed`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CoreException::class)override fun `getPhrasalVerb`(`id`: kotlin.String): PhrasalVerb? {
+            return FfiConverterOptionalTypePhrasalVerb.lift(
+    callWithPointer {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_englishlab_core_fn_method_englishlabengine_get_phrasal_verb(
+        it, FfiConverterString.lower(`id`),_status)
 }
     }
     )
@@ -1980,6 +2076,38 @@ public object FfiConverterTypeDailyWidgetItem: FfiConverterRustBuffer<DailyWidge
             FfiConverterString.write(value.`dateKey`, buf)
             FfiConverterTypeItemType.write(value.`itemType`, buf)
             FfiConverterString.write(value.`itemId`, buf)
+    }
+}
+
+
+
+data class HomeCounts (
+    var `dueCount`: kotlin.UInt, 
+    var `favoritesCount`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHomeCounts: FfiConverterRustBuffer<HomeCounts> {
+    override fun read(buf: ByteBuffer): HomeCounts {
+        return HomeCounts(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HomeCounts) = (
+            FfiConverterUInt.allocationSize(value.`dueCount`) +
+            FfiConverterUInt.allocationSize(value.`favoritesCount`)
+    )
+
+    override fun write(value: HomeCounts, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`dueCount`, buf)
+            FfiConverterUInt.write(value.`favoritesCount`, buf)
     }
 }
 
@@ -2972,6 +3100,70 @@ public object FfiConverterOptionalTypeDailyWidgetItem: FfiConverterRustBuffer<Da
         } else {
             buf.put(1)
             FfiConverterTypeDailyWidgetItem.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeIrregularVerb: FfiConverterRustBuffer<IrregularVerb?> {
+    override fun read(buf: ByteBuffer): IrregularVerb? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeIrregularVerb.read(buf)
+    }
+
+    override fun allocationSize(value: IrregularVerb?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeIrregularVerb.allocationSize(value)
+        }
+    }
+
+    override fun write(value: IrregularVerb?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeIrregularVerb.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePhrasalVerb: FfiConverterRustBuffer<PhrasalVerb?> {
+    override fun read(buf: ByteBuffer): PhrasalVerb? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePhrasalVerb.read(buf)
+    }
+
+    override fun allocationSize(value: PhrasalVerb?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePhrasalVerb.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PhrasalVerb?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePhrasalVerb.write(value, buf)
         }
     }
 }

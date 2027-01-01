@@ -29,14 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,40 +38,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kzamora.englishlab.core.RustBridge
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kzamora.englishlab.data.StudyRepository
 import com.kzamora.englishlab.ui.components.SoftPillButton
+import com.kzamora.englishlab.ui.navigation.simpleViewModelFactory
 import com.kzamora.englishlab.ui.theme.LabColors
-import uniffi.englishlab_core.ItemType
 
 @Composable
 fun HomeScreen(
-    rustBridge: RustBridge?,
+    repository: StudyRepository?,
     onOpenIrregular: () -> Unit,
     onOpenPhrasal: () -> Unit,
     onOpenDictionary: () -> Unit,
     onOpenReview: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    var catalogVersion by remember { mutableStateOf<String?>(null) }
-    var dueCount by remember { mutableIntStateOf(0) }
-    var favoritesCount by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(rustBridge) {
-        if (rustBridge != null) {
-            val loaded = withContext(Dispatchers.IO) {
-                val version = runCatching { rustBridge.catalogVersion().toString() }.getOrNull()
-                val due = runCatching {
-                    rustBridge.dueItems(ItemType.IRREGULAR, 50u).size +
-                        rustBridge.dueItems(ItemType.PHRASAL, 50u).size
-                }.getOrDefault(0)
-                val favs = runCatching { rustBridge.favorites().size }.getOrDefault(0)
-                Triple(version, due, favs)
-            }
-            catalogVersion = loaded.first
-            dueCount = loaded.second
-            favoritesCount = loaded.third
-        }
+    val uiState = if (repository != null) {
+        val vm: HomeViewModel = viewModel(
+            factory = simpleViewModelFactory { HomeViewModel(repository) }
+        )
+        vm.uiState.collectAsState().value
+    } else {
+        HomeUiState()
     }
+    val catalogVersion = uiState.catalogVersion
+    val dueCount = uiState.dueCount
+    val favoritesCount = uiState.favoritesCount
 
     Column(
         modifier = Modifier

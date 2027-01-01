@@ -28,62 +28,45 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import uniffi.englishlab_core.ItemProgress
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.kzamora.englishlab.core.RustBridge
-import com.kzamora.englishlab.ui.components.DAKOTA_MIN_LOADING_MS
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kzamora.englishlab.data.StudyRepository
 import com.kzamora.englishlab.ui.components.DakotaLoadingIndicator
-import com.kzamora.englishlab.ui.screens.irregular.MissingEngineNotice
+import com.kzamora.englishlab.ui.components.MissingEngineNotice
+import com.kzamora.englishlab.ui.navigation.simpleViewModelFactory
 import com.kzamora.englishlab.ui.theme.LabColors
 import uniffi.englishlab_core.ItemType
 
 @Composable
 fun ReviewScreen(
-    rustBridge: RustBridge?,
+    repository: StudyRepository?,
     onBack: () -> Unit
 ) {
-    if (rustBridge == null) {
+    if (repository == null) {
         MissingEngineNotice("Review & Favorites", onBack)
         return
     }
 
-    var favorites by remember { mutableStateOf<List<ItemProgress>>(emptyList()) }
-    var dueAll by remember { mutableStateOf<List<ItemProgress>>(emptyList()) }
-    var isLoaded by remember { mutableStateOf(false) }
-
-    LaunchedEffect(rustBridge) {
-        val startMs = android.os.SystemClock.elapsedRealtime()
-        val loaded = withContext(Dispatchers.IO) {
-            val favs = rustBridge.favorites()
-            val due = rustBridge.dueItems(ItemType.IRREGULAR, 30u) +
-                rustBridge.dueItems(ItemType.PHRASAL, 30u)
-            favs to due
-        }
-        val remaining = DAKOTA_MIN_LOADING_MS - (android.os.SystemClock.elapsedRealtime() - startMs)
-        if (remaining > 0L) delay(remaining)
-        favorites = loaded.first
-        dueAll = loaded.second
-        isLoaded = true
-    }
-
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var showTip by remember { mutableStateOf(true) }
+    val viewModel: ReviewViewModel = viewModel(
+        factory = simpleViewModelFactory { ReviewViewModel(repository) }
+    )
+    val uiState by viewModel.uiState.collectAsState()
+    val favorites = uiState.favorites
+    val dueAll = uiState.dueItems
+    val isLoaded = !uiState.isLoading
+    val selectedTab = uiState.selectedTab
+    val showTip = uiState.showTip
 
     Column(
         modifier = Modifier
@@ -151,7 +134,7 @@ fun ReviewScreen(
                             .padding(vertical = 4.dp)
                     )
                     IconButton(
-                        onClick = { showTip = false },
+                        onClick = { viewModel.dismissTip() },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
@@ -169,13 +152,13 @@ fun ReviewScreen(
             UnderlineTab(
                 label = "Due (${dueAll.size})",
                 selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
+                onClick = { viewModel.selectTab(0) },
                 modifier = Modifier.weight(1f)
             )
             UnderlineTab(
                 label = "Favorites (${favorites.size})",
                 selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
+                onClick = { viewModel.selectTab(1) },
                 modifier = Modifier.weight(1f)
             )
         }

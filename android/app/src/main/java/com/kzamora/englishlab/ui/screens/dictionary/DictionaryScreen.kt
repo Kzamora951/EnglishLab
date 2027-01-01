@@ -29,62 +29,41 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import uniffi.englishlab_core.SearchResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kzamora.englishlab.core.RustBridge
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kzamora.englishlab.core.TtsManager
+import com.kzamora.englishlab.data.StudyRepository
+import com.kzamora.englishlab.ui.components.MissingEngineNotice
 import com.kzamora.englishlab.ui.components.TealFilterChip
 import com.kzamora.englishlab.ui.components.TtsActionButton
-import com.kzamora.englishlab.ui.screens.irregular.MissingEngineNotice
+import com.kzamora.englishlab.ui.navigation.simpleViewModelFactory
 import com.kzamora.englishlab.ui.theme.LabColors
 import uniffi.englishlab_core.ItemType
 
-private enum class DictionaryFilter(val label: String) {
-    ALL("All"),
-    IRREGULAR("Irregulars"),
-    PHRASAL("Phrasal verbs")
-}
-
 @Composable
 fun DictionaryScreen(
-    rustBridge: RustBridge?,
+    repository: StudyRepository?,
     tts: TtsManager,
     onBack: () -> Unit
 ) {
-    if (rustBridge == null) {
+    if (repository == null) {
         MissingEngineNotice("Offline Dictionary", onBack)
         return
     }
 
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(DictionaryFilter.ALL) }
-    var results by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
-
-    LaunchedEffect(query, rustBridge) {
-        if (query.isNotBlank()) delay(120L)
-        results = withContext(Dispatchers.IO) {
-            rustBridge.search(query, 80u)
-        }
-    }
-    val filteredResults = remember(results, filter) {
-        when (filter) {
-            DictionaryFilter.ALL -> results
-            DictionaryFilter.IRREGULAR -> results.filter { it.itemType == ItemType.IRREGULAR }
-            DictionaryFilter.PHRASAL -> results.filter { it.itemType == ItemType.PHRASAL }
-        }
-    }
+    val viewModel: DictionaryViewModel = viewModel(
+        factory = simpleViewModelFactory { DictionaryViewModel(repository) }
+    )
+    val uiState by viewModel.uiState.collectAsState()
+    val query = uiState.query
+    val filter = uiState.filter
+    val filteredResults = uiState.filteredResults
 
     Column(
         modifier = Modifier
@@ -111,7 +90,7 @@ fun DictionaryScreen(
 
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = { viewModel.onQueryChange(it) },
             placeholder = { Text("Search...") },
             leadingIcon = {
                 Icon(
@@ -122,7 +101,7 @@ fun DictionaryScreen(
             },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
+                    IconButton(onClick = { viewModel.onQueryChange("") }) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Clear search",
@@ -153,7 +132,7 @@ fun DictionaryScreen(
                 TealFilterChip(
                     label = item.label,
                     selected = filter == item,
-                    onClick = { filter = item }
+                    onClick = { viewModel.onFilterChange(item) }
                 )
             }
         }

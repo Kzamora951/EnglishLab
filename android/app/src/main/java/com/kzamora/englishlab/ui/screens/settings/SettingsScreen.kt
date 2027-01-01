@@ -56,6 +56,7 @@ import java.io.File
 fun SettingsScreen(
     paths: StoragePaths,
     rustBridge: RustBridge?,
+    onCatalogUpdated: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -161,8 +162,10 @@ fun SettingsScreen(
                             otaStatus = when (val res = CatalogUpdater.checkAndUpdate(paths, bridge)) {
                                 is CatalogUpdateResult.UpToDate ->
                                     "Catalog is up to date (v${res.version})."
-                                is CatalogUpdateResult.Updated ->
+                                is CatalogUpdateResult.Updated -> {
+                                    onCatalogUpdated()
                                     "Updated to v${res.newVersion} (${res.imagesDownloaded} new images)."
+                                }
                                 is CatalogUpdateResult.RequiresAppUpdate ->
                                     "App update required: ${res.reason}"
                                 is CatalogUpdateResult.Failed ->
