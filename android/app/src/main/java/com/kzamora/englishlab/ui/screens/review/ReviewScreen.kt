@@ -185,11 +185,12 @@ fun ReviewScreen(
                         EmptyStateCard("No SRS reviews due right now.")
                     }
                 } else {
-                    items(dueAll, key = { "due_${it.itemType}_${it.itemId}" }) { prog ->
+                    items(dueAll, key = { it.key }) { item ->
                         ExpandableReviewCard(
-                            title = prog.itemId,
-                            typeLabel = if (prog.itemType == ItemType.IRREGULAR) "Irregular" else "Phrasal verb",
-                            details = "Correct: ${prog.correctCount}  •  Wrong: ${prog.wrongCount}  •  Interval: ${prog.intervalDays}d"
+                            title = item.title,
+                            subtitle = item.subtitle,
+                            typeLabel = item.typeLabel,
+                            details = item.details
                         )
                     }
                 }
@@ -199,11 +200,12 @@ fun ReviewScreen(
                         EmptyStateCard("You have not saved any favorites yet.")
                     }
                 } else {
-                    items(favorites, key = { "fav_${it.itemType}_${it.itemId}" }) { fav ->
+                    items(favorites, key = { it.key }) { item ->
                         ExpandableReviewCard(
-                            title = fav.itemId,
-                            typeLabel = if (fav.itemType == ItemType.IRREGULAR) "Irregular" else "Phrasal verb",
-                            details = "Saved in your quick practice list."
+                            title = item.title,
+                            subtitle = item.subtitle,
+                            typeLabel = item.typeLabel,
+                            details = item.details
                         )
                     }
                 }
@@ -244,6 +246,7 @@ private fun UnderlineTab(
 @Composable
 private fun ExpandableReviewCard(
     title: String,
+    subtitle: String,
     typeLabel: String,
     details: String
 ) {
@@ -270,7 +273,15 @@ private fun ExpandableReviewCard(
                         fontWeight = FontWeight.Bold,
                         color = LabColors.InkPrimary
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    if (subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabColors.InkSecondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = LabColors.PillSurface

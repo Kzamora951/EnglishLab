@@ -1,6 +1,7 @@
 package com.kzamora.englishlab.ui.screens.settings
 
 import android.app.DownloadManager
+import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +51,9 @@ import com.kzamora.englishlab.ota.CatalogUpdateResult
 import com.kzamora.englishlab.ota.CatalogUpdater
 import com.kzamora.englishlab.ui.components.SoftPillButton
 import com.kzamora.englishlab.ui.theme.LabColors
+import com.kzamora.englishlab.widget.WidgetPreferences
+import com.kzamora.englishlab.widget.WidgetSchedule
+import com.kzamora.englishlab.widget.WordOfDayWidget
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -67,6 +72,8 @@ fun SettingsScreen(
     var pendingRelease by remember { mutableStateOf<ApkReleaseInfo?>(null) }
     var activeDownloadId by remember { mutableLongStateOf(-1L) }
     var downloadedApkFile by remember { mutableStateOf<File?>(null) }
+    var widgetHour by remember { mutableStateOf(WidgetPreferences.getRefreshHour(context)) }
+    var widgetMinute by remember { mutableStateOf(WidgetPreferences.getRefreshMinute(context)) }
 
     DisposableEffect(activeDownloadId, pendingRelease) {
         val receiver = object : BroadcastReceiver() {
@@ -123,6 +130,50 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabColors.InkSecondary
             )
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = LabColors.CardWhite,
+            border = BorderStroke(1.dp, LabColors.BorderSubtle)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Daily Word Widget",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LabColors.InkPrimary
+                )
+                Text(
+                    text = "A new irregular or phrasal verb appears every 24 hours at your chosen time.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LabColors.InkSecondary
+                )
+                SoftPillButton(
+                    label = "Daily update time: ${WidgetSchedule.format12Hour(widgetHour, widgetMinute)}",
+                    onClick = {
+                        TimePickerDialog(
+                            context,
+                            { _, hourOfDay, minute ->
+                                widgetHour = hourOfDay
+                                widgetMinute = minute
+                                WidgetPreferences.setRefreshTime(context, hourOfDay, minute)
+                                WordOfDayWidget.refreshAll(context)
+                            },
+                            widgetHour,
+                            widgetMinute,
+                            false
+                        ).show()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                )
+            }
         }
 
         Surface(

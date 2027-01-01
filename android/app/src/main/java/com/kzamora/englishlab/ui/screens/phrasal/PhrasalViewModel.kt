@@ -1,8 +1,11 @@
 package com.kzamora.englishlab.ui.screens.phrasal
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kzamora.englishlab.data.StudyRepository
+import com.kzamora.englishlab.ui.components.DAKOTA_MIN_LOADING_MS
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,11 +79,14 @@ class PhrasalViewModel(private val repository: StudyRepository) : ViewModel() {
     private fun loadItems(grouping: PhrasalGrouping, levelId: Int, particle: String) {
         _uiState.update { it.copy(isLoadingItems = true, items = emptyList(), itemIndex = 0) }
         viewModelScope.launch {
+            val startMs = SystemClock.elapsedRealtime()
             val loaded = when (grouping) {
                 PhrasalGrouping.LEVEL -> repository.phrasalVerbsByLevel(levelId)
                 PhrasalGrouping.BASE_VERB -> repository.allPhrasalVerbs()
                 PhrasalGrouping.PARTICLE -> if (particle.isEmpty()) emptyList() else repository.phrasalVerbsByParticle(particle)
             }.shuffled()
+            val remaining = DAKOTA_MIN_LOADING_MS - (SystemClock.elapsedRealtime() - startMs)
+            if (remaining > 0L) delay(remaining)
             _uiState.update { it.copy(isLoadingItems = false, items = loaded, itemIndex = 0) }
         }
     }

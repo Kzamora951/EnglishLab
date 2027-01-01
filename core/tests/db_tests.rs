@@ -153,6 +153,11 @@ fn new_direct_lookups_and_home_counts_work() {
 
     let now = 1_700_000_000;
     engine.toggle_favorite(ItemType::Irregular, "irr_go".to_string()).unwrap();
+    let fav_only_counts = engine.get_home_counts(now + 90_000).unwrap();
+    assert_eq!(fav_only_counts.favorites_count, 1);
+    assert_eq!(fav_only_counts.due_count, 0);
+    assert!(engine.get_due_items(ItemType::Irregular, now + 90_000, 10).unwrap().is_empty());
+
     engine.record_review(ItemType::Irregular, "irr_go".to_string(), 1, 1000, now).unwrap();
 
     let counts = engine.get_home_counts(now + 90_000).unwrap();

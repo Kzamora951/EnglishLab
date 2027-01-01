@@ -6,6 +6,7 @@ import com.kzamora.englishlab.core.RustBridge
 import com.kzamora.englishlab.core.StoragePaths
 import com.kzamora.englishlab.core.TtsManager
 import com.kzamora.englishlab.data.StudyRepository
+import com.kzamora.englishlab.widget.WordOfDayWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,6 +54,7 @@ class EnglishLabApp : Application() {
                 RustBridge.open(storagePaths)
             }.onSuccess { bridge ->
                 _engineState.value = EngineState.Ready(bridge, StudyRepository(bridge))
+                WordOfDayWidget.refreshAll(this@EnglishLabApp)
             }.onFailure { error ->
                 _engineState.value = EngineState.Failed(
                     error.message ?: "No se pudo inicializar el motor Rust."

@@ -1,8 +1,11 @@
 package com.kzamora.englishlab.ui.screens.irregular
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kzamora.englishlab.data.StudyRepository
+import com.kzamora.englishlab.ui.components.DAKOTA_MIN_LOADING_MS
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,10 +31,13 @@ class IrregularViewModel(private val repository: StudyRepository) : ViewModel() 
 
     init {
         viewModelScope.launch {
+            val startMs = SystemClock.elapsedRealtime()
             val levels = repository.levelStatuses(ItemType.IRREGULAR)
             val initialLevelId = levels.firstOrNull()?.level?.id ?: 1
             val verbs = repository.irregularVerbsByLevel(initialLevelId).shuffled()
             val favs = repository.favoriteIds(ItemType.IRREGULAR)
+            val remaining = DAKOTA_MIN_LOADING_MS - (SystemClock.elapsedRealtime() - startMs)
+            if (remaining > 0L) delay(remaining)
             _uiState.value = IrregularUiState(
                 isLoading = false,
                 levels = levels,

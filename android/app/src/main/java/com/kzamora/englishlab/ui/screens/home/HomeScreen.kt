@@ -50,8 +50,7 @@ fun HomeScreen(
     onOpenIrregular: () -> Unit,
     onOpenPhrasal: () -> Unit,
     onOpenDictionary: () -> Unit,
-    onOpenReview: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenReview: () -> Unit
 ) {
     val uiState = if (repository != null) {
         val vm: HomeViewModel = viewModel(
@@ -196,52 +195,6 @@ fun HomeScreen(
                         label = "Favorites",
                         value = "$favoritesCount",
                         modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .clickable(onClick = onOpenSettings),
-            shape = RoundedCornerShape(20.dp),
-            color = LabColors.CardWhite,
-            border = BorderStroke(1.dp, LabColors.BorderSubtle)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(LabColors.PillSurface),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = null,
-                        tint = LabColors.InkPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "OTA & APK Updates",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = LabColors.InkPrimary
-                    )
-                    Text(
-                        text = "Manage offline content and app versions",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabColors.InkSecondary
                     )
                 }
             }

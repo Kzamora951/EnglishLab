@@ -109,8 +109,7 @@ fun AppNavHost(
                     onOpenIrregular = { navController.navigate(Routes.IRREGULAR) },
                     onOpenPhrasal = { navController.navigate(Routes.PHRASAL) },
                     onOpenDictionary = { navigateToTab(Routes.DICTIONARY) },
-                    onOpenReview = { navigateToTab(Routes.REVIEW) },
-                    onOpenSettings = { navigateToTab(Routes.SETTINGS) }
+                    onOpenReview = { navigateToTab(Routes.REVIEW) }
                 )
             }
             composable(Routes.IRREGULAR) {

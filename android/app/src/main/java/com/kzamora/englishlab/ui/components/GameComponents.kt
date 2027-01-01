@@ -606,7 +606,7 @@ private const val DAKOTA_SHEET_ROWS = 2
 private const val DAKOTA_FRAME_COUNT = 14
 private const val DAKOTA_BASE_FRAME_MS = 100f
 // 14 frames * 100ms / 1.5x = ~933ms for one full bark cycle
-const val DAKOTA_MIN_LOADING_MS = 900L
+const val DAKOTA_MIN_LOADING_MS = 940L
 
 private var cachedDakotaSheet: ImageBitmap? = null
 
@@ -659,6 +659,8 @@ fun DakotaLoadingIndicator(
     var frameIndex by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(sheet, speed) {
+        if (sheet == null) return@LaunchedEffect
+        frameIndex = 0
         val frameDurationMs = DAKOTA_BASE_FRAME_MS / speed.coerceAtLeast(0.1f)
         val startNanos = withFrameNanos { it }
         while (true) {

@@ -39,8 +39,16 @@ class StudyRepository(private val bridge: RustBridge) {
         bridge.irregularVerbsByLevel(levelId)
     }
 
+    suspend fun irregularVerb(id: String): IrregularVerb? = withContext(Dispatchers.IO) {
+        bridge.irregularVerb(id)
+    }
+
     suspend fun allPhrasalVerbs(): List<PhrasalVerb> = withContext(Dispatchers.IO) {
         bridge.allPhrasalVerbs()
+    }
+
+    suspend fun phrasalVerb(id: String): PhrasalVerb? = withContext(Dispatchers.IO) {
+        bridge.phrasalVerb(id)
     }
 
     suspend fun phrasalVerbsByLevel(levelId: Int): List<PhrasalVerb> = withContext(Dispatchers.IO) {

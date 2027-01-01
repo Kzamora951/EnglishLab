@@ -213,7 +213,7 @@ impl ProgressDb {
                     next_review_at, last_reviewed_at, correct_count, wrong_count,
                     is_favorite, is_mastered
              FROM item_progress
-             WHERE item_type = ?1 AND next_review_at <= ?2
+             WHERE item_type = ?1 AND next_review_at <= ?2 AND last_reviewed_at IS NOT NULL
              ORDER BY next_review_at ASC, wrong_count DESC
              LIMIT ?3",
         )?;
@@ -241,9 +241,9 @@ impl ProgressDb {
     }
 
     pub fn count_home_stats(&self, now_epoch: i64) -> CoreResult<HomeCounts> {
-        let mut due_stmt = self
-            .conn
-            .prepare_cached("SELECT COUNT(*) FROM item_progress WHERE next_review_at <= ?1")?;
+        let mut due_stmt = self.conn.prepare_cached(
+            "SELECT COUNT(*) FROM item_progress WHERE next_review_at <= ?1 AND last_reviewed_at IS NOT NULL",
+        )?;
         let due_count: u32 = due_stmt.query_row(params![now_epoch], |row| row.get(0))?;
         let mut fav_stmt = self
             .conn
